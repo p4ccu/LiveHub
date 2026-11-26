@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh_CN</string>
+    <key>CFBundleDisplayName</key>
+    <string>LiveHub</string>
+    <key>CFBundleExecutable</key>
+    <string>LiveHubMac</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.livehub.macos</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>LiveHub</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>LiveHub 需要向照片图库写入下载的图片、视频与实况照片。</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>LiveHub 需要访问照片图库以保存并整理下载的媒体。</string>
+</dict>
+</plist>

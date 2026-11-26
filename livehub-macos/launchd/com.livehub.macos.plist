@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.livehub.macos</string>
+
+    <!-- Build and install the app bundle first:
+         ./scripts/package-app.sh && cp -R .build/LiveHubMac.app /Applications/ -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Applications/LiveHubMac.app/Contents/MacOS/LiveHubMac</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>LIVEHUB_HOST</key>
+        <string>0.0.0.0</string>
+        <key>LIVEHUB_PORT</key>
+        <string>9090</string>
+        <key>LIVEHUB_AUTH_TOKEN</key>
+        <string>CHANGE_ME_MACOS_TOKEN</string>
+        <key>LIVEHUB_SAVE_DIR</key>
+        <string>/Users/CHANGE_ME/Downloads/LiveHub</string>
+        <key>LIVEHUB_MAX_CONCURRENCY</key>
+        <string>2</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>StandardOutPath</key>
+    <string>/tmp/livehub-macos.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/livehub-macos.err.log</string>
+</dict>
+</plist>
