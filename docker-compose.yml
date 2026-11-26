@@ -1,0 +1,49 @@
+# LiveHub router only. The two upstream services and Nginx already run on the
+# <DOMAIN> host; this Compose file joins the existing deployment by reaching
+# them over the LAN:
+#
+#   XHS    http://<NAS_IP>:7776
+#   dtk    http://<NAS_IP>:10088  (nginx: https://<DOMAIN>/api)
+#   macOS  http://<Mac mini IP>:9090
+#
+#   cp .env.example .env    # set both tokens + DOUYIN_API_KEY
+#   docker compose up -d --build
+name: livehub
+
+services:
+  livehub-router:
+    build:
+      context: ./livehub-router
+    image: livehub-router:local
+    container_name: livehub-router
+    restart: unless-stopped
+    ports:
+      - "${ROUTER_PORT:-8080}:8080"
+    environment:
+      LIVEHUB_PORT: "8080"
+      LIVEHUB_AUTH_TOKEN: "${ROUTER_TOKEN:?请在 .env 中设置 ROUTER_TOKEN}"
+      LIVEHUB_XHS_API: "${XHS_API:-http://<NAS_IP>:7776}"
+      LIVEHUB_XHS_PATH: "/getXhsPicUrl"
+      LIVEHUB_XHS_COOKIE: "${XHS_COOKIE:-}"
+      LIVEHUB_DOUYIN_API: "${DOUYIN_API:-http://<NAS_IP>:10088}"
+      LIVEHUB_DOUYIN_PATH: "${DOUYIN_PATH:-/api/v1/douyin/video}"
+      LIVEHUB_DOUYIN_API_KEY: "${DOUYIN_API_KEY:?请在 .env 中设置 DOUYIN_API_KEY}"
+      LIVEHUB_DOUYIN_WAIT: "${DOUYIN_WAIT:-15}"
+      LIVEHUB_DOUYIN_INCLUDE_RAW: "${DOUYIN_INCLUDE_RAW:-true}"
+      LIVEHUB_DOUYIN_MINIMAL: "${DOUYIN_MINIMAL:-false}"
+      LIVEHUB_MACOS_ENDPOINT: "${MACOS_ENDPOINT:?请在 .env 中设置 MACOS_ENDPOINT}"
+      LIVEHUB_MACOS_TOKEN: "${MACOS_TOKEN:?请在 .env 中设置 MACOS_TOKEN}"
+      LIVEHUB_ALBUM_NAME: "${ALBUM_NAME:-LiveHub}"
+      LIVEHUB_SAVE_TO_PHOTOS: "${SAVE_TO_PHOTOS:-true}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

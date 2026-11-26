@@ -1,0 +1,40 @@
+ROUTER_DIR := livehub-router
+MACOS_DIR := livehub-macos
+
+.PHONY: help router-tidy router-fmt router-test router-test-race router-build router-run docker-up docker-down docker-logs macos-build macos-app
+
+help: ## 显示可用命令
+	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+router-tidy: ## 整理 Go 依赖
+	cd $(ROUTER_DIR) && go mod tidy
+
+router-fmt: ## 格式化 Go 代码
+	cd $(ROUTER_DIR) && gofmt -w .
+
+router-test: ## 运行 Go 单元测试
+	cd $(ROUTER_DIR) && go test ./...
+
+router-test-race: ## 运行 Go 单元测试（需要 cgo/gcc）
+	cd $(ROUTER_DIR) && CGO_ENABLED=1 go test -race ./...
+
+router-build: ## 编译 Router 到 livehub-router/bin/
+	cd $(ROUTER_DIR) && mkdir -p bin && CGO_ENABLED=0 go build -trimpath -o bin/livehub-router ./cmd/server
+
+router-run: ## 使用 config.yaml 本地启动 Router
+	cd $(ROUTER_DIR) && go run ./cmd/server -config config.yaml
+
+docker-up: ## 构建并启动 Router + 上游解析服务
+	docker compose up -d --build
+
+docker-down: ## 停止并删除容器
+	docker compose down
+
+docker-logs: ## 跟踪 Router 日志
+	docker compose logs -f livehub-router
+
+macos-build: ## 编译 macOS 服务（release）
+	cd $(MACOS_DIR) && swift build -c release
+
+macos-app: ## 打包带 Info.plist 的 LiveHubMac.app（PhotoKit 需要）
+	cd $(MACOS_DIR) && ./scripts/package-app.sh release
