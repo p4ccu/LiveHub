@@ -1,0 +1,255 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/p4ccu/LiveHub/livehub-router/internal/config"
+	"github.com/p4ccu/LiveHub/livehub-router/internal/model"
+	"github.com/p4ccu/LiveHub/livehub-router/internal/parser"
+)
+
+type fakeParser struct {
+	platform string
+	host     string
+	result   *parser.Result
+	err      error
+	gotURL   string
+}
+
+func (f *fakeParser) Platform() string { return f.platform }
+
+func (f *fakeParser) Match(link *url.URL) bool {
+	return strings.HasSuffix(strings.ToLower(link.Hostname()), f.host)
+}
+
+func (f *fakeParser) Parse(ctx context.Context, shareURL string) (*parser.Result, error) {
+	f.gotURL = shareURL
+	return f.result, f.err
+}
+
+type fakeDispatcher struct {
+	task  model.TaskRequest
+	err   error
+	calls int
+}
+
+func (d *fakeDispatcher) Dispatch(ctx context.Context, task model.TaskRequest) error {
+	d.calls++
+	d.task = task
+	return d.err
+}
+
+func testConfig() *config.Config {
+	cfg := config.Default()
+	cfg.Server.AuthToken = "router-secret"
+	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776"
+	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80"
+	cfg.MacOSAgent.Endpoint = "http://mac-agent:9090/api/v1/tasks"
+	cfg.MacOSAgent.AuthToken = "mac-secret"
+	return &cfg
+}
+
+func testRouter(t *testing.T, p parser.Parser, d TaskDispatcher) *gin.Engine {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	parsers := []parser.Parser{}
+	if p != nil {
+		parsers = append(parsers, p)
+	}
+	return NewRouter(testConfig(), parsers, d, nil)
+}
+
+func doDispatch(engine http.Handler, token, body string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/dispatch", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, request)
+	return recorder
+}
+
+func TestDispatchRequiresAuthentication(t *testing.T) {
+	engine := testRouter(t, nil, &fakeDispatcher{})
+	recorder := doDispatch(engine, "", `{"raw_text":"https://xhslink.com/a/abc"}`)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", recorder.Code)
+	}
+}
+
+func TestDispatchRejectsInvalidBodies(t *testing.T) {
+	engine := testRouter(t, nil, &fakeDispatcher{})
+
+	recorder := doDispatch(engine, "router-secret", "{not-json")
+	if recorder.Code != http.StatusBadRequest {
+		t.Errorf("invalid json status = %d", recorder.Code)
+	}
+
+	recorder = doDispatch(engine, "router-secret", `{"raw_text":"   "}`)
+	if recorder.Code != http.StatusBadRequest {
+		t.Errorf("empty raw_text status = %d", recorder.Code)
+	}
+
+	recorder = doDispatch(engine, "router-secret", `{"raw_text":"没有链接"}`)
+	if recorder.Code != http.StatusBadRequest {
+		t.Errorf("missing link status = %d", recorder.Code)
+	}
+}
+
+func TestDispatchRejectsUnsupportedPlatform(t *testing.T) {
+	fake := &fakeParser{platform: "xiaohongshu", host: "xhslink.com"}
+	engine := testRouter(t, fake, &fakeDispatcher{})
+	recorder := doDispatch(engine, "router-secret", `{"raw_text":"https://example.com/video/1"}`)
+	if recorder.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", recorder.Code)
+	}
+}
+
+func TestDispatchSuccessUsesDefaults(t *testing.T) {
+	fake := &fakeParser{
+		platform: model.PlatformXiaohongshu,
+		host:     "xhslink.com",
+		result: &parser.Result{
+			Platform: model.PlatformXiaohongshu,
+			Title:    "",
+			Items: []model.MediaItem{
+				{Type: model.MediaTypeLivePhoto, ImageURL: "https://img/1.jpg", VideoURL: "https://vid/1.mp4"},
+			},
+			Headers: map[string]string{"Referer": "https://www.xiaohongshu.com/"},
+		},
+	}
+	agent := &fakeDispatcher{}
+	engine := testRouter(t, fake, agent)
+
+	recorder := doDispatch(engine, "router-secret", `{"raw_text":"看看这个 https://xhslink.com/a/abc ，好用"}`)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+
+	var response model.Response
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != 0 || response.Message != "任务已分发至 macOS" {
+		t.Errorf("response = %#v", response)
+	}
+	if response.Platform != model.PlatformXiaohongshu {
+		t.Errorf("platform = %q", response.Platform)
+	}
+	if !regexp.MustCompile(`^lh_\d{8}_[0-9a-f]{6}$`).MatchString(response.TaskID) {
+		t.Errorf("task id = %q", response.TaskID)
+	}
+
+	if fake.gotURL != "https://xhslink.com/a/abc" {
+		t.Errorf("parser got %q", fake.gotURL)
+	}
+	if agent.calls != 1 {
+		t.Fatalf("dispatcher calls = %d", agent.calls)
+	}
+	if agent.task.TaskID != response.TaskID {
+		t.Errorf("task id mismatch: %q vs %q", agent.task.TaskID, response.TaskID)
+	}
+	if agent.task.AlbumName != "LiveHub" || !agent.task.SaveToPhotos {
+		t.Errorf("defaults not applied: %#v", agent.task)
+	}
+	if agent.task.Headers["Referer"] != "https://www.xiaohongshu.com/" {
+		t.Errorf("headers = %#v", agent.task.Headers)
+	}
+	if len(agent.task.Items) != 1 || agent.task.Items[0].Type != model.MediaTypeLivePhoto {
+		t.Errorf("items = %#v", agent.task.Items)
+	}
+}
+
+func TestDispatchOverridesAlbumAndSaveToPhotos(t *testing.T) {
+	fake := &fakeParser{
+		platform: model.PlatformDouyin,
+		host:     "douyin.com",
+		result: &parser.Result{
+			Platform: model.PlatformDouyin,
+			Title:    "作品标题",
+			Items: []model.MediaItem{
+				{Type: model.MediaTypeVideo, VideoURL: "https://vid/1.mp4"},
+			},
+		},
+	}
+	agent := &fakeDispatcher{}
+	engine := testRouter(t, fake, agent)
+
+	recorder := doDispatch(engine, "router-secret",
+		`{"raw_text":"https://v.douyin.com/abc/","album_name":"  旅行  ","save_to_photos":false}`)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+	if agent.task.AlbumName != "旅行" {
+		t.Errorf("album = %q", agent.task.AlbumName)
+	}
+	if agent.task.SaveToPhotos {
+		t.Error("save_to_photos should be overridden to false")
+	}
+	if agent.task.Title != "作品标题" {
+		t.Errorf("title = %q", agent.task.Title)
+	}
+}
+
+func TestDispatchParseFailure(t *testing.T) {
+	fake := &fakeParser{platform: model.PlatformXiaohongshu, host: "xhslink.com", err: errors.New("upstream down")}
+	engine := testRouter(t, fake, &fakeDispatcher{})
+
+	recorder := doDispatch(engine, "router-secret", `{"raw_text":"https://xhslink.com/a/abc"}`)
+	if recorder.Code != http.StatusBadGateway {
+		t.Errorf("status = %d, want 502", recorder.Code)
+	}
+}
+
+func TestDispatchNoMedia(t *testing.T) {
+	fake := &fakeParser{
+		platform: model.PlatformXiaohongshu,
+		host:     "xhslink.com",
+		result:   &parser.Result{Platform: model.PlatformXiaohongshu},
+	}
+	engine := testRouter(t, fake, &fakeDispatcher{})
+
+	recorder := doDispatch(engine, "router-secret", `{"raw_text":"https://xhslink.com/a/abc"}`)
+	if recorder.Code != http.StatusBadGateway {
+		t.Errorf("status = %d, want 502", recorder.Code)
+	}
+}
+
+func TestDispatchAgentFailure(t *testing.T) {
+	fake := &fakeParser{
+		platform: model.PlatformXiaohongshu,
+		host:     "xhslink.com",
+		result: &parser.Result{
+			Platform: model.PlatformXiaohongshu,
+			Items:    []model.MediaItem{{Type: model.MediaTypeImage, ImageURL: "https://img/1.jpg"}},
+		},
+	}
+	agent := &fakeDispatcher{err: errors.New("agent unreachable")}
+	engine := testRouter(t, fake, agent)
+
+	recorder := doDispatch(engine, "router-secret", `{"raw_text":"https://xhslink.com/a/abc"}`)
+	if recorder.Code != http.StatusBadGateway {
+		t.Errorf("status = %d, want 502", recorder.Code)
+	}
+}
+
+func TestHealthEndpointIsPublic(t *testing.T) {
+	engine := testRouter(t, nil, &fakeDispatcher{})
+	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Errorf("status = %d", recorder.Code)
+	}
+}

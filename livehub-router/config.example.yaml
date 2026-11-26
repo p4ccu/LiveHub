@@ -1,0 +1,43 @@
+# LiveHub router configuration.
+# Copy to config.yaml and change the tokens before exposing the service.
+# Every value can be overridden by a LIVEHUB_* environment variable; the
+# Docker Compose deployment in this repository uses environment variables only.
+
+server:
+  port: 8080
+  # iOS Shortcuts sends: Authorization: Bearer <auth_token>
+  auth_token: "change-me-router-token"
+  read_timeout_seconds: 15
+  write_timeout_seconds: 90
+
+upstreams:
+  # Existing nfe-w/xhs_pic_download deployment (<DOMAIN> host).
+  # The enhanced build returns items[] with exact Live Photo pairing.
+  xhs_api: "http://<NAS_IP>:7776"
+  xhs_path: "/getXhsPicUrl"
+  # Optional xiaohongshu.com cookie; improves success rate for note pages.
+  xhs_cookie: ""
+
+  # Existing dtk 5.x deployment behind https://<DOMAIN>/api.
+  douyin_api: "http://<NAS_IP>:10088"
+  douyin_path: "/api/v1/douyin/video"
+  douyin_api_key: "change-me-dtk-api-key"
+  # Classic v4 fallback only: /api/hybrid/video_data + this flag.
+  douyin_minimal: false
+  # dtk 5.x long-poll window (0-300). If the task is still running, the router
+  # polls /api/v1/tasks/{id} until upstreams.timeout_seconds.
+  douyin_wait_seconds: 15
+  # Include the raw aweme payload so Douyin Live Photo motion URLs are visible.
+  douyin_include_raw: true
+  timeout_seconds: 40
+
+macos_agent:
+  # livehub-macos POST /api/v1/tasks. Change to the Mac mini's LAN address.
+  endpoint: "http://<MAC_IP>:9090/api/v1/tasks"
+  # Must match LIVEHUB_AUTH_TOKEN on the macOS side.
+  auth_token: "change-me-macos-token"
+  timeout_seconds: 30
+
+defaults:
+  album_name: "LiveHub"
+  save_to_photos: true
