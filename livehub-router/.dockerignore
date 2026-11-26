@@ -1,0 +1,8 @@
+bin/
+config.yaml
+*.out
+*.test
+.git
+.gitignore
+Dockerfile
+.dockerignore
