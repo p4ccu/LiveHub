@@ -1,7 +1,7 @@
 ROUTER_DIR := livehub-router
 MACOS_DIR := livehub-macos
 
-.PHONY: help router-tidy router-fmt router-test router-test-race router-build router-run docker-up docker-down docker-logs macos-build macos-app
+.PHONY: help router-tidy router-fmt router-test router-test-race router-build router-run test release-dry-run release docker-up docker-down docker-logs macos-build macos-app
 
 help: ## 显示可用命令
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -24,7 +24,16 @@ router-build: ## 编译 Router 到 livehub-router/bin/
 router-run: ## 使用 config.yaml 本地启动 Router
 	cd $(ROUTER_DIR) && go run ./cmd/server -config config.yaml
 
-docker-up: ## 构建并启动 Router + 上游解析服务
+test: ## 五层测试闭环（生成 tests/test-report.md）
+	./scripts/run-tests.sh
+
+release-dry-run: ## 打印构建/推送命令，不回写 .env
+	./build-and-push.sh --dry-run
+
+release: ## patch +1 构建并推送 :<版本> 与 :latest
+	./build-and-push.sh
+
+docker-up: ## 构建并启动 Router（复用已部署上游）
 	docker compose up -d --build
 
 docker-down: ## 停止并删除容器

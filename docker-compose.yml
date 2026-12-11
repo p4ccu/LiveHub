@@ -1,31 +1,35 @@
-# LiveHub router only. The two upstream services and Nginx already run on the
-# <DOMAIN> host; this Compose file joins the existing deployment by reaching
-# them over the LAN:
+# LiveHub Router only. XHS, dtk and Nginx are existing deployments reached over
+# the LAN; macOS runs natively because PhotoKit is unavailable in containers.
 #
-#   XHS    http://<NAS_IP>:7776
-#   dtk    http://<NAS_IP>:10088  (nginx: https://<DOMAIN>/api)
-#   macOS  http://<Mac mini IP>:9090
-#
-#   cp .env.example .env    # set both tokens + DOUYIN_API_KEY
+#   cp .env.example .env       # fill tokens, API key and LAN addresses
 #   docker compose up -d --build
+#   docker compose ps
 name: livehub
 
 services:
   livehub-router:
+    image: "${DOCKER_USER:?请在 .env 中设置 DOCKER_USER}/${IMAGE_NAME:-livehub-router}:${VERSION:?请在 .env 中设置 VERSION}"
     build:
-      context: ./livehub-router
-    image: livehub-router:local
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: "${VERSION:-1.0.0}"
+        VCS_REF: "${VCS_REF:-unknown}"
     container_name: livehub-router
     restart: unless-stopped
+    init: true
+
     ports:
-      - "${ROUTER_PORT:-8080}:8080"
+      - "${HOST_PORT:-10099}:8080"
+
     environment:
+      TZ: "${TZ:-Asia/Shanghai}"
       LIVEHUB_PORT: "8080"
       LIVEHUB_AUTH_TOKEN: "${ROUTER_TOKEN:?请在 .env 中设置 ROUTER_TOKEN}"
-      LIVEHUB_XHS_API: "${XHS_API:-http://<NAS_IP>:7776}"
+      LIVEHUB_XHS_API: "${XHS_API:?请在 .env 中设置 XHS_API}"
       LIVEHUB_XHS_PATH: "/getXhsPicUrl"
       LIVEHUB_XHS_COOKIE: "${XHS_COOKIE:-}"
-      LIVEHUB_DOUYIN_API: "${DOUYIN_API:-http://<NAS_IP>:10088}"
+      LIVEHUB_DOUYIN_API: "${DOUYIN_API:?请在 .env 中设置 DOUYIN_API}"
       LIVEHUB_DOUYIN_PATH: "${DOUYIN_PATH:-/api/v1/douyin/video}"
       LIVEHUB_DOUYIN_API_KEY: "${DOUYIN_API_KEY:?请在 .env 中设置 DOUYIN_API_KEY}"
       LIVEHUB_DOUYIN_WAIT: "${DOUYIN_WAIT:-15}"
@@ -35,15 +39,37 @@ services:
       LIVEHUB_MACOS_TOKEN: "${MACOS_TOKEN:?请在 .env 中设置 MACOS_TOKEN}"
       LIVEHUB_ALBUM_NAME: "${ALBUM_NAME:-LiveHub}"
       LIVEHUB_SAVE_TO_PHOTOS: "${SAVE_TO_PHOTOS:-true}"
-      TZ: "${TZ:-Asia/Shanghai}"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
+
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+    mem_limit: 256m
+
+    labels:
+      "net.unraid.docker.icon": "https://example.com/livehub.webp"
+      "net.unraid.docker.webui": "http://[IP]:[PORT:10099]/healthz"
+
+    networks:
+      - livehub-net
+
+networks:
+  livehub-net:
+    driver: bridge

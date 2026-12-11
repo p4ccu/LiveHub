@@ -34,7 +34,7 @@ export LIVEHUB_DOUYIN_MINIMAL="${DOUYIN_MINIMAL:-false}"
 export LIVEHUB_MACOS_ENDPOINT="${MACOS_ENDPOINT:?MACOS_ENDPOINT is required}"
 export LIVEHUB_ALBUM_NAME="${ALBUM_NAME:-LiveHub}"
 export LIVEHUB_SAVE_TO_PHOTOS="${SAVE_TO_PHOTOS:-true}"
-export LIVEHUB_PORT="${LIVEHUB_PORT:-${ROUTER_PORT:-8080}}"
+export LIVEHUB_PORT="${LIVEHUB_PORT:-${HOST_PORT:-10099}}"
 
 cd "$ROOT/livehub-router"
 exec go run ./cmd/server "$@"
