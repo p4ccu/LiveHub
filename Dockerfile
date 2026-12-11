@@ -1,0 +1,58 @@
+# syntax=docker/dockerfile:1
+# ===== LiveHub Router: Go static binary =====
+# Build context is the repository root; livehub-macos/ and deployment files are
+# excluded by .dockerignore.
+
+ARG BASE_IMAGE=golang:1.23.4-alpine
+ARG RUNTIME_IMAGE=alpine:3.20.3
+
+FROM ${BASE_IMAGE} AS build
+
+WORKDIR /src
+
+# Dependency layer first (cache-friendly).
+COPY livehub-router/go.mod livehub-router/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
+COPY livehub-router/cmd ./cmd
+COPY livehub-router/internal ./internal
+
+ARG APP_VERSION=dev
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build \
+      -trimpath \
+      -ldflags="-s -w -X main.version=${APP_VERSION}" \
+      -o /out/livehub-router \
+      ./cmd/server
+
+FROM ${RUNTIME_IMAGE}
+
+ARG APP_VERSION=dev
+ARG VCS_REF=unknown
+
+LABEL org.opencontainers.image.title="LiveHub Router" \
+      org.opencontainers.image.description="Routes iOS Shortcuts share links to XHS/dtk parsers and the macOS Live Photo agent" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.source="https://github.com/p4ccu/LiveHub" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.licenses="MIT"
+
+ENV TZ=Asia/Shanghai \
+    APP_VERSION=${APP_VERSION}
+
+# Reuse the builder CA bundle; the runtime image never runs apk.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /out/livehub-router /usr/local/bin/livehub-router
+
+RUN printf '%s\n' "${APP_VERSION}" > /VERSION \
+    && chmod 0444 /VERSION
+
+USER 10001:10001
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+
+ENTRYPOINT ["/usr/local/bin/livehub-router"]

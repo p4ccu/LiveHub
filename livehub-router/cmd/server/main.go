@@ -21,9 +21,13 @@ import (
 	"github.com/p4ccu/LiveHub/livehub-router/internal/parser"
 )
 
+// version is injected by the release build:
+// -ldflags "-X main.version=<X.Y.Z>".
+var version = "dev"
+
 func main() {
 	if err := run(); err != nil {
-		slog.Default().Error("livehub-router stopped", "error", err)
+		slog.Default().Error("livehub-router stopped", "version", version, "error", err)
 		os.Exit(1)
 	}
 }
@@ -98,7 +102,7 @@ func run() error {
 
 	serverErrors := make(chan error, 1)
 	go func() {
-		logger.Info("livehub-router listening", "addr", server.Addr)
+		logger.Info("livehub-router listening", "addr", server.Addr, "version", version)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErrors <- err
 			return
