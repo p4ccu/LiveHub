@@ -15,7 +15,7 @@
        ▼
 ┌───────────────────────────────┐
 │ Nginx (<DOMAIN>)              │
-│ /livehub/ -> :8080            │
+│ /livehub/ -> :10099            │
 └───────────────┬───────────────┘
                 ▼
 ┌──────────────────────────────────────────────────────────┐
@@ -54,6 +54,38 @@
 
 ---
 
+## 🚀 快速开始（Docker Compose）
+
+前置条件：已部署小红书解析服务与 dtk 5.x，macOS 端已启动 `livehub-macos`。新建 `docker-compose.yml`：
+
+```yaml
+services:
+  livehub-router:
+    image: your-dockerhub-user/livehub-router:1.0.0
+    container_name: livehub-router
+    restart: unless-stopped
+    ports:
+      - "10099:8080" # 左侧宿主端口可按需修改，右侧容器端口勿动
+    environment:
+      TZ: Asia/Shanghai
+      LIVEHUB_AUTH_TOKEN: "CHANGE_ME"
+      LIVEHUB_XHS_API: "http://<NAS_IP>:7776"
+      LIVEHUB_DOUYIN_API: "http://<NAS_IP>:10088"
+      LIVEHUB_DOUYIN_PATH: "/api/v1/douyin/video"
+      LIVEHUB_DOUYIN_API_KEY: "CHANGE_ME"
+      LIVEHUB_MACOS_ENDPOINT: "http://<MAC_IP>:9090/api/v1/tasks"
+      LIVEHUB_MACOS_TOKEN: "CHANGE_ME"
+```
+
+```bash
+docker compose up -d
+curl http://<NAS_IP>:10099/healthz
+```
+
+启动后，iOS 快捷指令调用 `https://<DOMAIN>/livehub/api/v1/dispatch`（Nginx 子路径反代）。完整变量、权限与发布流程见下文。
+
+---
+
 ## 📁 目录结构 (Monorepo)
 
 > 本目录结构同时作为 AI 辅助开发（Cursor / Cline 等）的代码生成规范。
@@ -74,7 +106,6 @@ LiveHub/
 │   │   ├── dispatcher/          # 向 livehub-macos 推送任务的 HTTP 客户端
 │   │   └── handler/             # HTTP 路由处理
 │   ├── config.example.yaml      # 配置文件模板
-│   ├── Dockerfile
 │   ├── go.mod
 │   └── (各 package 的 *_test.go)
 ├── livehub-macos/               # Swift macOS 下载与合成服务
@@ -98,11 +129,21 @@ LiveHub/
 │   ├── scripts/render-launchd.sh # 从 .env 渲染带真实 Token 的 launchd plist
 │   └── launchd/
 │       └── com.livehub.macos.plist  # macOS 开机自启守护进程配置
+├── Dockerfile                   # 根构建上下文：Go Router 多阶段镜像
 ├── docker-compose.yml           # 仅编排 Router，复用已部署的上游服务
 ├── nginx.yaml                   # <DOMAIN> 现有 Nginx 部署参考（已加入 /livehub/）
 ├── nginx-livehub.conf           # 可直接 include 的 LiveHub 反代片段
-├── .env.example                 # Compose 环境变量模板（真实密钥写入 .env）
+├── .env.example                 # 镜像发布 + 部署变量模板（真实值写入 .env）
+├── build-and-push.sh            # 版本 patch+1、双标签、push 成功才回写 .env
+├── build-and-push.bat           # Windows 等价实现
+├── build-and-push.ps1           # PowerShell 等价实现
+├── .vscode/tasks.json           # build-push / build-only / build-dry-run
+├── .vscode/settings.json        # Task Buttons 按钮
 ├── scripts/run-router-local.sh  # 用 .env 在宿主机直接跑 Router
+├── scripts/run-tests.sh         # 五层测试闭环 + tests/test-report.md
+├── scripts/test-backend.sh      # Go 后端静态/单元/功能/回归入口
+├── tests/test-points.md         # 测试点矩阵
+├── tests/test-report.md         # 测试执行报告（由 run-tests.sh 生成）
 ├── Makefile                     # 常用构建/测试命令
 └── README.md
 
@@ -211,7 +252,7 @@ Authorization: Bearer <YOUR_SECRET_TOKEN>
 | --- | --- | --- | --- |
 | 小红书解析 | `http://<NAS_IP>:7776` | `https://<DOMAIN>/getXhsPicUrl` | `xhs_pic_download` 增强版，返回 `items[]`（含精确 Live Photo 配对） |
 | 抖音解析 dtk 5.x | `http://<NAS_IP>:10088` | `https://<DOMAIN>/api` | 需要 `dtk_...` API Key；Router 调用 `/api/v1/douyin/video` |
-| macOS 合成端 | `http://<Mac mini IP>:9090` | 不对外暴露 | `livehub-macos`，由 Router 用 Bearer Token 调用 |
+| macOS 合成端 | `http://<MAC_IP>:9090` | 不对外暴露 | `livehub-macos`，由 Router 用 Bearer Token 调用 |
 
 - 小红书适配器优先读取增强版返回的 `items[]`，并传 `import=0`，避免与小红书服务自带的 Live Photo worker 重复入库；只有旧版服务才回退到 `picUrlArray` 顺序配对。
 - 抖音适配器兼容 dtk 5.x 与经典 v4：默认走 dtk 5.x（`success/data/error/meta` 信封 + `media` 字段 + `X-API-Key`），若任务超过 `wait` 窗口则自动轮询 `GET /api/v1/tasks/{id}`；`include_raw=true` 用于获取抖音实况视频地址。
@@ -262,24 +303,70 @@ cd livehub-router
 go run ./cmd/server -config config.yaml
 ```
 
-> 模板 `config.example.yaml` 已按 `<DOMAIN>` 主机（`<NAS_IP>`）填写；若 Router 与上游不在同一网络，改成实际可达地址即可。若在本机临时跑上游，也可使用 `http://127.0.0.1:7776`。
+> 模板 `config.example.yaml` 使用 `<NAS_IP>` / `<MAC_IP>` 占位符，部署前请替换为实际可达地址；若 Router 与上游不在同一网络，按实际网络调整。若在本机临时跑上游，也可使用 `http://127.0.0.1:7776`。
 
 3. 在 `<DOMAIN>` 主机上启动 Router（Compose 仅包含 Router，上游复用现有服务）：
 
 ```bash
 cp .env.example .env     # 设置 ROUTER_TOKEN / MACOS_TOKEN / MACOS_ENDPOINT / DOUYIN_API_KEY
 docker compose up -d --build
-curl http://127.0.0.1:8080/healthz
+curl http://127.0.0.1:10099/healthz
 
 # 公网入口（Nginx 已配置 /livehub/ 反代）
 curl https://<DOMAIN>/livehub/healthz
 ```
 
-> `.env` 中的 `XHS_API`、`DOUYIN_API` 默认指向 `<NAS_IP>`，`MACOS_ENDPOINT` 需改成 Mac mini 的局域网地址。`DOUYIN_API_KEY` 为 dtk 5.x 的 `dtk_...` 密钥，真实值只保存在 `.env`。
+> `.env` 中的 `XHS_API`、`DOUYIN_API` 需指向实际 LAN 地址，`MACOS_ENDPOINT` 需改成 Mac mini 的局域网地址。`DOUYIN_API_KEY` 为 dtk 5.x 的 `dtk_...` 密钥，真实值只保存在 `.env`。
 
-Router 的所有配置均可通过环境变量覆盖：`LIVEHUB_AUTH_TOKEN`、`LIVEHUB_PORT`、`LIVEHUB_XHS_API`、`LIVEHUB_XHS_PATH`、`LIVEHUB_XHS_COOKIE`、`LIVEHUB_DOUYIN_API`、`LIVEHUB_DOUYIN_PATH`、`LIVEHUB_DOUYIN_API_KEY`、`LIVEHUB_DOUYIN_MINIMAL`、`LIVEHUB_DOUYIN_WAIT`、`LIVEHUB_DOUYIN_INCLUDE_RAW`、`LIVEHUB_MACOS_ENDPOINT`、`LIVEHUB_MACOS_TOKEN`、`LIVEHUB_ALBUM_NAME`、`LIVEHUB_SAVE_TO_PHOTOS`。
+Router 的所有配置均可通过环境变量覆盖。
 
-**Nginx 路由**：`nginx.yaml` 已加入 `/livehub/` 反代到 `<NAS_IP>:8080`；独立片段见 `nginx-livehub.conf`。注意如果粘贴进 Compose 的 `configs.nginx_site.content`，`$` 要写成 `$$`（片段文件里是纯 Nginx 语法）。
+#### 镜像发布与编排变量
+
+| 变量名 | 默认值 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `DOCKER_USER` | `CHANGE_ME` | 是 | Docker Hub 用户/组织名，最终镜像为 `${DOCKER_USER}/${IMAGE_NAME}` |
+| `IMAGE_NAME` | `livehub-router` | 是 | 镜像名 |
+| `VERSION` | `1.0.0` | 是 | 严格 `X.Y.Z`；发布脚本默认 patch +1 |
+| `PLATFORM` | `linux/amd64` | 否 | 构建平台；多架构时使用 `linux/amd64,linux/arm64` + buildx |
+| `DOCKERFILE` | `Dockerfile` | 否 | 根目录 Dockerfile |
+| `HOST_PORT` | `10099` | 否 | 宿主端口，必须落在 `10000+` 私有段 |
+
+#### Router 运行变量
+
+| 变量名 | 默认值 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `TZ` | `Asia/Shanghai` | 否 | 时区 |
+| `LIVEHUB_PORT` | `8080` | 否 | 容器内监听端口，保持上游默认 |
+| `LIVEHUB_AUTH_TOKEN` | 无 | 是 | iOS 快捷指令 -> Router 的 Bearer Token |
+| `LIVEHUB_XHS_API` | 无 | 是 | 小红书解析服务地址（不含路径） |
+| `LIVEHUB_XHS_PATH` | `/getXhsPicUrl` | 否 | 小红书解析路径 |
+| `LIVEHUB_XHS_COOKIE` | 空 | 否 | 可选小红书 Cookie |
+| `LIVEHUB_DOUYIN_API` | 无 | 是 | dtk 5.x 地址 |
+| `LIVEHUB_DOUYIN_PATH` | `/api/v1/douyin/video` | 否 | dtk 内容接口 |
+| `LIVEHUB_DOUYIN_API_KEY` | 无 | 是 | dtk API Key（`dtk_...`） |
+| `LIVEHUB_DOUYIN_WAIT` | `15` | 否 | dtk 长轮询秒数（0–300） |
+| `LIVEHUB_DOUYIN_INCLUDE_RAW` | `true` | 否 | 返回原始 aweme，用于抖音实况 |
+| `LIVEHUB_DOUYIN_MINIMAL` | `false` | 否 | 仅经典 v4 生效 |
+| `LIVEHUB_MACOS_ENDPOINT` | 无 | 是 | macOS Agent 完整任务地址 |
+| `LIVEHUB_MACOS_TOKEN` | 无 | 是 | Router -> macOS 的 Bearer Token |
+| `LIVEHUB_ALBUM_NAME` | `LiveHub` | 否 | 默认相册名 |
+| `LIVEHUB_SAVE_TO_PHOTOS` | `true` | 否 | 默认写入「照片」App |
+
+#### 持久化目录与权限
+
+| 容器路径 | 用途 | 备注 |
+| --- | --- | --- |
+| 无 | Router 为无状态路由，不挂载宿主机目录 | 无需 `PUID/PGID`；任务状态在内存中，重启后清空 |
+
+macOS 端的保存目录由 `LIVEHUB_SAVE_DIR`（默认 `~/Downloads/LiveHub`）控制，写入系统「照片」时使用 PhotoKit 权限。
+
+#### 端口与健康检查
+
+- 容器监听 `8080`（`EXPOSE 8080`），Compose 默认映射到宿主 `10099`。
+- 健康检查：`GET /healthz`，Dockerfile 与 Compose 均为 `30s/5s/3`，`start_period=15s`。
+- 反向代理：`/livehub/` -> `http://<NAS_IP>:10099/`，片段见 `nginx-livehub.conf`。
+
+**Nginx 路由**：`nginx.yaml` 已加入 `/livehub/` 反代到 `<NAS_IP>:10099`；独立片段见 `nginx-livehub.conf`。注意如果粘贴进 Compose 的 `configs.nginx_site.content`，`$` 要写成 `$$`（片段文件里是纯 Nginx 语法）。
 
 上线 Nginx 改动时，在 `<DOMAIN>` 主机更新 nginx Compose 项目（`configs.nginx_site`）并重新 `docker compose up -d`，然后验证：
 
@@ -314,14 +401,14 @@ export LIVEHUB_SAVE_DIR="$HOME/Downloads/LiveHub"
 .build/LiveHubMac.app/Contents/MacOS/LiveHubMac
 ```
 
-| 环境变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `LIVEHUB_HOST` | `0.0.0.0` | 监听地址；仅本机访问可设为 `127.0.0.1` |
-| `LIVEHUB_PORT` | `9090` | 服务端口 |
-| `LIVEHUB_AUTH_TOKEN` | 无（必填） | 与 Router 的 `macos_agent.auth_token` 一致 |
-| `LIVEHUB_SAVE_DIR` | `~/Downloads/LiveHub` | `save_to_photos=false` 时的保存目录 |
-| `LIVEHUB_MAX_CONCURRENCY` | `2` | 同时处理的任务数 |
-| `LIVEHUB_DOWNLOAD_TIMEOUT` | `120` | 单文件下载超时（秒） |
+| 变量名 | 默认值 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `LIVEHUB_HOST` | `0.0.0.0` | 否 | 监听地址；仅本机访问可设为 `127.0.0.1` |
+| `LIVEHUB_PORT` | `9090` | 否 | 服务端口 |
+| `LIVEHUB_AUTH_TOKEN` | 无 | 是 | 与 Router 的 `macos_agent.auth_token` 一致 |
+| `LIVEHUB_SAVE_DIR` | `~/Downloads/LiveHub` | 否 | `save_to_photos=false` 时的保存目录 |
+| `LIVEHUB_MAX_CONCURRENCY` | `2` | 否 | 同时处理的任务数 |
+| `LIVEHUB_DOWNLOAD_TIMEOUT` | `120` | 否 | 单文件下载超时（秒） |
 
 3. **授予相册权限**：首次触发入库时，macOS 会弹窗请求访问「照片」权限，请点击**允许**并选择**完整访问权限**（创建相册、写入 Live Photo 需要读写权限；也可在 `系统设置 -> 隐私与安全性 -> 照片` 中手动授权）。
 4. **后台常驻（可选）**：
@@ -372,6 +459,24 @@ launchctl list | grep com.livehub.macos
 
 ---
 
+## 📦 构建与发布
+
+`.env` 中的 `DOCKER_USER` / `IMAGE_NAME` / `VERSION` 同时供发布脚本与 Compose 使用：
+
+```bash
+# 首次部署才复制；已存在 .env 时请先备份，避免覆盖已有密钥
+cp .env.example .env
+# 首次发布前确认 DOCKER_USER、IMAGE_NAME、VERSION=X.Y.Z
+./build-and-push.sh --dry-run     # 只打印命令，不构建、不推送、不回写 .env
+./build-and-push.sh               # patch +1，推送 :<NEW_VER> 与 :latest
+./build-and-push.sh --no-push     # 只构建
+```
+
+- Windows 使用 `build-and-push.bat`；PowerShell 使用 `build-and-push.ps1`。
+- VS Code 的 Task Buttons 提供 **Build & Push / Build Only / Dry Run** 三个按钮（`.vscode/settings.json`）。
+- 只有两个标签都 push 成功后才回写 `.env` 的 `VERSION`；`--dry-run` / `--no-push` 永不回写。
+- 多架构：`PLATFORM=linux/amd64,linux/arm64` 时脚本自动使用 `docker buildx build --push`（需 buildx + QEMU/binfmt）。
+
 ## 🧪 本地开发与验证
 
 ```bash
@@ -380,10 +485,36 @@ make router-fmt
 make router-test
 make router-build          # 产物：livehub-router/bin/livehub-router
 ./scripts/run-router-local.sh   # 直接读取 .env 在宿主机启动（无需 config.yaml）
+LIVEHUB_PORT=18080 ./scripts/run-router-local.sh   # 与已在跑的 Compose 并存时换端口
 
 # macOS（需在 Mac 上执行）
 make macos-build           # swift build -c release
 make macos-app             # 生成 .build/LiveHubMac.app
+```
+
+### 五层测试闭环
+
+```bash
+./scripts/test-backend.sh --gen-points   # 生成 tests/test-points.md（已存在则不覆盖）
+./scripts/test-backend.sh --static       # gofmt
+./scripts/test-backend.sh --unit         # go test -short ./...
+./scripts/test-backend.sh --functional   # HTTP 契约/接口测试
+./scripts/test-backend.sh --regression   # go test ./...
+
+# 推荐：一次性执行 L1~L5 并生成 tests/test-report.md
+./scripts/run-tests.sh
+```
+
+真实上游联调（可选，需提供地址与 Key）：
+
+```bash
+cd livehub-router
+LIVEHUB_TEST_XHS_URL="http://<NAS_IP>:7776" \
+LIVEHUB_TEST_XHS_LINK="https://xhslink.com/xxxxx" \
+LIVEHUB_TEST_DTK_URL="http://<NAS_IP>:10088" \
+LIVEHUB_TEST_DTK_KEY="dtk_xxx" \
+LIVEHUB_TEST_DOUYIN_LINK="https://v.douyin.com/xxxxx/" \
+go test -tags=integration ./internal/parser -run TestLiveUpstreams -v
 ```
 
 ### 端到端冒烟测试
@@ -393,7 +524,7 @@ make macos-app             # 生成 .build/LiveHubMac.app
 cd livehub-macos
 LIVEHUB_AUTH_TOKEN=mac-token .build/LiveHubMac.app/Contents/MacOS/LiveHubMac
 
-# 2. 调用 Router（公网入口；也可用 http://<NAS_IP>:8080）
+# 2. 调用 Router（公网入口；也可用 http://<NAS_IP>:10099）
 curl -sS -X POST https://<DOMAIN>/livehub/api/v1/dispatch \
   -H 'Authorization: Bearer <ROUTER_TOKEN>' \
   -H 'Content-Type: application/json' \

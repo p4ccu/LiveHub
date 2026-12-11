@@ -11,17 +11,17 @@ server:
   write_timeout_seconds: 90
 
 upstreams:
-  # Existing nfe-w/xhs_pic_download deployment (<DOMAIN> host).
+  # Existing nfe-w/xhs_pic_download deployment.
   # The enhanced build returns items[] with exact Live Photo pairing.
-  xhs_api: "http://<NAS_IP>:7776"
+  xhs_api: "http://CHANGE_ME_NAS_IP:7776"
   xhs_path: "/getXhsPicUrl"
   # Optional xiaohongshu.com cookie; improves success rate for note pages.
   xhs_cookie: ""
 
-  # Existing dtk 5.x deployment behind https://<DOMAIN>/api.
-  douyin_api: "http://<NAS_IP>:10088"
+  # Existing dtk 5.x deployment.
+  douyin_api: "http://CHANGE_ME_NAS_IP:10088"
   douyin_path: "/api/v1/douyin/video"
-  douyin_api_key: "change-me-dtk-api-key"
+  douyin_api_key: "CHANGE_ME"
   # Classic v4 fallback only: /api/hybrid/video_data + this flag.
   douyin_minimal: false
   # dtk 5.x long-poll window (0-300). If the task is still running, the router
@@ -33,7 +33,7 @@ upstreams:
 
 macos_agent:
   # livehub-macos POST /api/v1/tasks. Change to the Mac mini's LAN address.
-  endpoint: "http://<MAC_IP>:9090/api/v1/tasks"
+  endpoint: "http://CHANGE_ME_MAC_IP:9090/api/v1/tasks"
   # Must match LIVEHUB_AUTH_TOKEN on the macOS side.
   auth_token: "change-me-macos-token"
   timeout_seconds: 30

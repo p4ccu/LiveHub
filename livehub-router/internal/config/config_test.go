@@ -152,10 +152,10 @@ func TestExampleConfigIsValid(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("config.example.yaml does not validate: %v", err)
 	}
-	if cfg.Upstreams.XHSAPI != "http://<NAS_IP>:7776" {
+	if cfg.Upstreams.XHSAPI != "http://CHANGE_ME_NAS_IP:7776" {
 		t.Errorf("example xhs api = %q", cfg.Upstreams.XHSAPI)
 	}
-	if cfg.Upstreams.DouyinAPI != "http://<NAS_IP>:10088" {
+	if cfg.Upstreams.DouyinAPI != "http://CHANGE_ME_NAS_IP:10088" {
 		t.Errorf("example douyin api = %q", cfg.Upstreams.DouyinAPI)
 	}
 	if cfg.Upstreams.DouyinPath != "/api/v1/douyin/video" {
