@@ -398,7 +398,8 @@ cd livehub-macos
 export LIVEHUB_HOST=0.0.0.0
 export LIVEHUB_PORT=9090
 export LIVEHUB_AUTH_TOKEN="your-macos-secret-token"
-export LIVEHUB_SAVE_DIR="$HOME/Downloads/LiveHub"
+# 推荐使用非 TCC 受保护目录；默认是 ~/Downloads/LiveHub
+export LIVEHUB_SAVE_DIR="$HOME/Library/Application Support/LiveHub/downloads"
 
 .build/LiveHubMac.app/Contents/MacOS/LiveHubMac
 ```
@@ -427,6 +428,30 @@ launchctl list | grep com.livehub.macos
 ```
 
 > 查看日志：`tail -f /tmp/livehub-macos.log /tmp/livehub-macos.err.log`。修改 plist 后需 `launchctl unload` 再 `load`。
+
+### 最小权限编译与运行（不授予完全磁盘访问）
+
+编译和运行都**不需要**「完全磁盘访问权限（Full Disk Access）」；也不要给 Terminal / sshd / VS Code 授予该权限。
+
+- **编译阶段**：只需要普通用户对源码与构建目录的读写权限。源码放在 `~/LiveHub`（或 `~/Developer/LiveHub`），不要放在 `~/Desktop`、`~/Documents`、`~/Downloads`、iCloud Drive（`~/Library/Mobile Documents`）或外接/网络卷，否则会触发 macOS 的「文件与文件夹」TCC 或 SSH 访问 `Operation not permitted`。SwiftPM 缓存位于用户 `~/Library/Caches`、`~/.swiftpm` 和 `/private/var/folders`，也不需要磁盘权限；`xcode-select --install` 仅安装工具链时需管理员操作一次。
+- **运行阶段（不写「照片」）**：使用非 TCC 保存目录并关闭相册入库即可完全不申请磁盘/照片权限：
+  - Router 侧：设置 `LIVEHUB_SAVE_TO_PHOTOS=false`，或单次请求传 `"save_to_photos": false`；
+  - macOS 侧：`LIVEHUB_SAVE_DIR="$HOME/Library/Application Support/LiveHub/downloads"`。
+- **运行阶段（写「照片」）**：必须授予系统的**照片**权限（不是磁盘权限；PhotoKit 通过系统框架访问图库，不需要完全磁盘访问）。当前 `PhotoSaver.swift` 需要查找/创建相册，使用 `.readWrite` 与 `NSPhotoLibraryUsageDescription`，无法仅靠 add-only 完成；若只需要下载文件不写相册，按上一条关闭 `save_to_photos`。
+- **无管理员安装与启动**（推荐）：
+
+```bash
+# 在 Mac 上，默认保存到非 TCC 目录
+export LIVEHUB_SAVE_DIR="$HOME/Library/Application Support/LiveHub/downloads"
+mkdir -p "$LIVEHUB_SAVE_DIR" "$HOME/Applications"
+cp -R livehub-macos/.build/LiveHubMac.app "$HOME/Applications/"
+cd livehub-macos
+LIVEHUB_APP_PATH="$HOME/Applications/LiveHubMac.app" ./scripts/render-launchd.sh ../.env
+cp .build/com.livehub.macos.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.livehub.macos.plist
+```
+
+- **SSH 最小权限**：建议单独使用标准（非管理员）用户负责远程编译，并在 `~/.ssh/authorized_keys` 使用 `restrict,from="<LAN_CIDR>,100.64.0.0/10"` 限制转发/来源；通过 Tailscale 或局域网访问，不向公网开放 22。若 App 需要写入当前 Apple ID 的「照片」图库，运行用户必须是该照片图库所属的桌面登录用户。
 
 ### 远程通过 SSH 编译 macOS 端
 

@@ -21,6 +21,7 @@ set +a
 
 : "${MACOS_TOKEN:?MACOS_TOKEN is required in $ENV_FILE}"
 
+APP_PATH="${LIVEHUB_APP_PATH:-/Applications/LiveHubMac.app}"
 SAVE_DIR="${LIVEHUB_SAVE_DIR:-$HOME/Downloads/LiveHub}"
 OUT_DIR="$ROOT/.build"
 OUT="$OUT_DIR/com.livehub.macos.plist"
@@ -35,7 +36,7 @@ cat > "$OUT" <<PLIST
     <string>com.livehub.macos</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Applications/LiveHubMac.app/Contents/MacOS/LiveHubMac</string>
+        <string>${APP_PATH}/Contents/MacOS/LiveHubMac</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict>

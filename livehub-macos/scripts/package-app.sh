@@ -26,4 +26,5 @@ chmod +x "$APP_DIR/Contents/MacOS/LiveHubMac"
 codesign --force --deep --sign - "$APP_DIR" >/dev/null 2>&1 || true
 
 echo "Built $APP_DIR"
-echo "Install with: cp -R \"$APP_DIR\" /Applications/"
+echo "Current user install (no admin): mkdir -p \"$HOME/Applications\" && cp -R \"$APP_DIR\" \"$HOME/Applications/\""
+echo "System-wide install: sudo cp -R \"$APP_DIR\" /Applications/"
