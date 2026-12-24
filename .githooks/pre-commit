@@ -1,0 +1,23 @@
+#!/bin/sh
+# 阻止不合规 Dockerfile 进入提交；启用：git config core.hooksPath .githooks
+set -e
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+cd "$ROOT"
+
+files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)Dockerfile$' || true)
+[ -z "$files" ] && exit 0
+
+if [ -x /workspace/documents/tooling/run-hadolint.sh ] && [ -f .hadolint.yaml ]; then
+    /workspace/documents/tooling/run-hadolint.sh . .hadolint.yaml
+    [ -x /workspace/documents/tooling/dockerfile-check.sh ] && \
+        /workspace/documents/tooling/dockerfile-check.sh .
+else
+    for file in $files; do
+        echo "[hadolint] $file"
+        docker run --rm -i hadolint/hadolint:2.12.0 hadolint \
+            --failure-threshold warning \
+            --ignore DL3006 --ignore DL3008 --ignore DL3018 \
+            --ignore DL3042 --ignore DL3047 - < "$file"
+    done
+fi

@@ -139,7 +139,9 @@ LiveHub/
 ├── build-and-push.ps1           # PowerShell 等价实现
 ├── .vscode/tasks.json           # build-push / build-only / build-dry-run
 ├── .vscode/settings.json        # Task Buttons 按钮
+├── .githooks/pre-commit         # Dockerfile/hadolint 提交门禁（make hooks 启用）
 ├── scripts/run-router-local.sh  # 用 .env 在宿主机直接跑 Router
+├── scripts/remote-macos-build.sh # SSH 同步 livehub-macos 到 Mac 并远程编译
 ├── scripts/run-tests.sh         # 五层测试闭环 + tests/test-report.md
 ├── scripts/test-backend.sh      # Go 后端静态/单元/功能/回归入口
 ├── tests/test-points.md         # 测试点矩阵
@@ -426,6 +428,54 @@ launchctl list | grep com.livehub.macos
 
 > 查看日志：`tail -f /tmp/livehub-macos.log /tmp/livehub-macos.err.log`。修改 plist 后需 `launchctl unload` 再 `load`。
 
+### 远程通过 SSH 编译 macOS 端
+
+如果 `<MAC_IP>:22` 未开放，先在 Mac 上开启远程登录：
+
+1. Mac：`系统设置 -> 通用 -> 共享 -> 远程登录` 打开；或终端执行 `sudo systemsetup -setremotelogin on`。
+2. 在 Mac 上确认用户名与地址：`whoami`、`ipconfig getifaddr en0`（或使用 Tailscale IP）。
+3. 在本机配置免密公钥（本工作区已有 `~/.ssh/id_ed25519.pub`）：
+
+```bash
+ssh-copy-id -i ~/.ssh/id_ed25519.pub <MAC_USER>@<MAC_IP>
+ssh <MAC_USER>@<MAC_IP> 'swift --version'
+```
+
+若没有 `ssh-copy-id`，可用：
+
+```bash
+cat ~/.ssh/id_ed25519.pub | ssh <MAC_USER>@<MAC_IP> \
+  'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'
+```
+
+4. 在 Mac 上准备工具链（只需一次）：`xcode-select --install`，并确认 `swift --version >= 5.9`。
+5. 在本仓库根目录执行远程检查/同步编译：
+
+```bash
+MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> make macos-remote-check
+MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> make macos-remote-build
+```
+
+脚本会通过 `tar | ssh` 同步 `livehub-macos/`（不包含 `.build`/`.swiftpm`），在 Mac 执行 `./scripts/package-app.sh release`，输出远端 `.build/LiveHubMac.app` 路径。也可直接调用：
+
+```bash
+MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> ./scripts/remote-macos-build.sh
+```
+
+6. 编译完成后，在 Mac 的图形登录会话中安装并启动（`.env` 不会自动同步到 Mac，需自行安全传输或创建远端 `~/LiveHub/.env`）：
+
+```bash
+# 在 Mac 上
+cp -R ~/LiveHub/livehub-macos/.build/LiveHubMac.app /Applications/
+cd ~/LiveHub/livehub-macos
+# 远端需要 ~/LiveHub/.env（至少包含 MACOS_TOKEN），可直接从本机 scp（传完 chmod 600）
+./scripts/render-launchd.sh ../.env
+cp .build/com.livehub.macos.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/com.livehub.macos.plist
+```
+
+> `PhotoKit` 权限属于 macOS 图形会话/TCC；通过 SSH 直接执行 `LiveHubMac` 可能无法正常弹窗授权，请用 `.app` + launchd 在已登录桌面会话中运行。VS Code 也可用 **Remote - SSH** 打开 `<MAC_USER>@<MAC_IP>` 后在 Mac 上直接执行命令。
+
 ### 第三步：配置 iOS 快捷指令 (Shortcuts)
 
 1. 新建快捷指令，命名为 **「保存到实况中枢」**，在详情中开启 **「在共享表单中显示」**（接收类型：URL、文本）。
@@ -487,9 +537,13 @@ make router-build          # 产物：livehub-router/bin/livehub-router
 ./scripts/run-router-local.sh   # 直接读取 .env 在宿主机启动（无需 config.yaml）
 LIVEHUB_PORT=18080 ./scripts/run-router-local.sh   # 与已在跑的 Compose 并存时换端口
 
-# macOS（需在 Mac 上执行）
+# macOS（需在 Mac 上执行，或通过 SSH 远程）
 make macos-build           # swift build -c release
 make macos-app             # 生成 .build/LiveHubMac.app
+MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> make macos-remote-build
+
+# 可选门禁：提交前自动校验 Dockerfile
+make hooks
 ```
 
 ### 五层测试闭环
