@@ -9,7 +9,7 @@
 # 可选环境变量:
 #   MACOS_PORT=22                 SSH 端口
 #   MACOS_SSH_KEY=~/.ssh/id_ed25519
-#   MACOS_REMOTE_DIR=LiveHub/livehub-macos  （相对于远端 $HOME，末级目录须为 livehub-macos）
+#   MACOS_REMOTE_DIR=Tools/livehub-macos  （相对于远端 $HOME，末级目录须为 livehub-macos）
 #
 # 前置：Mac 已开启 系统设置 -> 通用 -> 共享 -> 远程登录，并已配置免密公钥；
 # 首次配置公钥可从本机执行：
@@ -37,7 +37,7 @@ log() { printf '[remote-macos] %s\n' "$*"; }
 [ -n "${MACOS_HOST:-}" ] || die "缺少 MACOS_HOST（Mac 的 LAN IP 或 Tailscale IP）"
 [ -n "${MACOS_USER:-}" ] || die "缺少 MACOS_USER（Mac 登录用户名；在 Mac 上执行 whoami）"
 MACOS_PORT="${MACOS_PORT:-22}"
-MACOS_REMOTE_DIR="${MACOS_REMOTE_DIR:-LiveHub/livehub-macos}"
+MACOS_REMOTE_DIR="${MACOS_REMOTE_DIR:-Tools/livehub-macos}"
 TARGET="${MACOS_USER}@${MACOS_HOST}"
 
 SSH_OPTS=(-p "$MACOS_PORT" -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15)

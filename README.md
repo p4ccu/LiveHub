@@ -433,7 +433,7 @@ launchctl list | grep com.livehub.macos
 
 编译和运行都**不需要**「完全磁盘访问权限（Full Disk Access）」；也不要给 Terminal / sshd / VS Code 授予该权限。
 
-- **编译阶段**：只需要普通用户对源码与构建目录的读写权限。源码放在 `~/LiveHub`（或 `~/Developer/LiveHub`），不要放在 `~/Desktop`、`~/Documents`、`~/Downloads`、iCloud Drive（`~/Library/Mobile Documents`）或外接/网络卷，否则会触发 macOS 的「文件与文件夹」TCC 或 SSH 访问 `Operation not permitted`。SwiftPM 缓存位于用户 `~/Library/Caches`、`~/.swiftpm` 和 `/private/var/folders`，也不需要磁盘权限；`xcode-select --install` 仅安装工具链时需管理员操作一次。
+- **编译阶段**：只需要普通用户对源码与构建目录的读写权限。源码放在 `~/Tools/livehub-macos`（或 `~/Developer/livehub-macos`），不要放在 `~/Desktop`、`~/Documents`、`~/Downloads`、iCloud Drive（`~/Library/Mobile Documents`）或外接/网络卷，否则会触发 macOS 的「文件与文件夹」TCC 或 SSH 访问 `Operation not permitted`。SwiftPM 缓存位于用户 `~/Library/Caches`、`~/.swiftpm` 和 `/private/var/folders`，也不需要磁盘权限；`xcode-select --install` 仅安装工具链时需管理员操作一次。
 - **运行阶段（不写「照片」）**：使用非 TCC 保存目录并关闭相册入库即可完全不申请磁盘/照片权限：
   - Router 侧：设置 `LIVEHUB_SAVE_TO_PHOTOS=false`，或单次请求传 `"save_to_photos": false`；
   - macOS 侧：`LIVEHUB_SAVE_DIR="$HOME/Library/Application Support/LiveHub/downloads"`。
@@ -487,13 +487,13 @@ MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> make macos-remote-build
 MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> ./scripts/remote-macos-build.sh
 ```
 
-6. 编译完成后，在 Mac 的图形登录会话中安装并启动（`.env` 不会自动同步到 Mac，需自行安全传输或创建远端 `~/LiveHub/.env`）：
+6. 编译完成后，在 Mac 的图形登录会话中安装并启动（`.env` 不会自动同步到 Mac，需自行安全传输或创建远端 `~/Tools/.env`）：
 
 ```bash
 # 在 Mac 上
-cp -R ~/LiveHub/livehub-macos/.build/LiveHubMac.app /Applications/
-cd ~/LiveHub/livehub-macos
-# 远端需要 ~/LiveHub/.env（至少包含 MACOS_TOKEN），可直接从本机 scp（传完 chmod 600）
+cp -R ~/Tools/livehub-macos/.build/LiveHubMac.app /Applications/
+cd ~/Tools/livehub-macos
+# 远端需要 ~/Tools/.env（至少包含 MACOS_TOKEN），可直接从本机 scp（传完 chmod 600）
 ./scripts/render-launchd.sh ../.env
 cp .build/com.livehub.macos.plist ~/Library/LaunchAgents/
 launchctl load ~/Library/LaunchAgents/com.livehub.macos.plist
