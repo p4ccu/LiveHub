@@ -3,8 +3,9 @@
 # Build context is the repository root; livehub-macos/ and deployment files are
 # excluded by .dockerignore.
 
-ARG BASE_IMAGE=golang:1.23.4-alpine
-ARG RUNTIME_IMAGE=alpine:3.20.3
+# Patch-pinned + digest-pinned (multi-arch index) for reproducible builds.
+ARG BASE_IMAGE=golang:1.23.4-alpine@sha256:c23339199a08b0e12032856908589a6d41a0dab141b8b3b21f156fc571a3f1d3
+ARG RUNTIME_IMAGE=alpine:3.20.3@sha256:1e42bbe2508154c9126d48c2b8a75420c3544343bf86fd041fb7527e017a4b4a
 
 FROM ${BASE_IMAGE} AS build
 
