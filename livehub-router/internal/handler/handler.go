@@ -2,8 +2,10 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -76,7 +78,7 @@ func NewRouter(cfg *config.Config, parsers []parser.Parser, dispatcher TaskDispa
 	})
 
 	api := engine.Group("/api/v1")
-	api.Use(middleware.Auth(cfg.Server.AuthToken))
+	api.Use(middleware.Auth(cfg.Server.AuthToken, logger))
 	api.POST("/dispatch", handler.dispatch)
 
 	return engine
@@ -84,26 +86,97 @@ func NewRouter(cfg *config.Config, parsers []parser.Parser, dispatcher TaskDispa
 
 func (h *Handler) dispatch(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxDispatchBody)
+	rawBody, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			h.logger.Warn("dispatch request rejected",
+				"reason", "request_body_too_large",
+				"client_ip", c.ClientIP(),
+				"method", c.Request.Method,
+				"path", c.Request.URL.RequestURI(),
+				"error", err,
+			)
+			h.fail(c, http.StatusRequestEntityTooLarge, "请求体过大")
+			return
+		}
+		h.logger.Warn("dispatch request rejected",
+			"reason", "read_request_body_failed",
+			"client_ip", c.ClientIP(),
+			"method", c.Request.Method,
+			"path", c.Request.URL.RequestURI(),
+			"error", err,
+		)
+		h.fail(c, http.StatusBadRequest, "读取请求体失败")
+		return
+	}
+	c.Request.Body = io.NopCloser(bytes.NewReader(rawBody))
+	bodyPreview, bodyTruncated := previewBytes(rawBody, 2048)
+
+	h.logger.Info("dispatch request received",
+		"client_ip", c.ClientIP(),
+		"method", c.Request.Method,
+		"path", c.Request.URL.RequestURI(),
+		"host", c.Request.Host,
+		"user_agent", c.GetHeader("User-Agent"),
+		"content_type", c.GetHeader("Content-Type"),
+		"body_bytes", len(rawBody),
+		"body_truncated", bodyTruncated,
+		"body", bodyPreview,
+	)
 
 	var request DispatchRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
+			h.logger.Warn("dispatch request rejected",
+				"reason", "request_body_too_large",
+				"client_ip", c.ClientIP(),
+				"error", err,
+			)
 			h.fail(c, http.StatusRequestEntityTooLarge, "请求体过大")
 			return
 		}
+		h.logger.Warn("dispatch request rejected",
+			"reason", "invalid_json",
+			"client_ip", c.ClientIP(),
+			"content_type", c.GetHeader("Content-Type"),
+			"error", err,
+			"body_truncated", bodyTruncated,
+			"body", bodyPreview,
+		)
 		h.fail(c, http.StatusBadRequest, "请求体不是有效的 JSON")
 		return
 	}
 
+	h.logger.Info("dispatch request parsed",
+		"client_ip", c.ClientIP(),
+		"raw_text", truncateRunes(strings.TrimSpace(request.RawText), 1000),
+		"album_name", request.AlbumName,
+		"save_to_photos_set", request.SaveToPhotos != nil,
+		"save_to_photos", request.SaveToPhotos,
+	)
+
 	rawText := strings.TrimSpace(request.RawText)
 	if rawText == "" {
+		h.logger.Warn("dispatch request rejected",
+			"reason", "empty_raw_text",
+			"client_ip", c.ClientIP(),
+			"raw_text", request.RawText,
+			"album_name", request.AlbumName,
+		)
 		h.fail(c, http.StatusBadRequest, "raw_text 不能为空")
 		return
 	}
 
 	shareURL, selected, err := parser.ResolveShareURL(rawText, h.parsers)
 	if err != nil {
+		h.logger.Warn("dispatch request rejected",
+			"reason", "resolve_share_url_failed",
+			"client_ip", c.ClientIP(),
+			"raw_text", truncateRunes(rawText, 1000),
+			"error", err,
+		)
 		if errors.Is(err, parser.ErrUnsupportedPlatform) {
 			h.fail(c, http.StatusBadRequest, "暂不支持该平台链接")
 		} else {
@@ -111,6 +184,11 @@ func (h *Handler) dispatch(c *gin.Context) {
 		}
 		return
 	}
+	h.logger.Info("dispatch share url resolved",
+		"platform", selected.Platform(),
+		"share_url", shareURL,
+		"raw_text", truncateRunes(rawText, 1000),
+	)
 
 	parseCtx, cancelParse := context.WithTimeout(c.Request.Context(), h.cfg.UpstreamTimeout())
 	defer cancelParse()
@@ -120,6 +198,7 @@ func (h *Handler) dispatch(c *gin.Context) {
 		h.logger.Error("upstream parse failed",
 			"platform", selected.Platform(),
 			"url", shareURL,
+			"client_ip", c.ClientIP(),
 			"error", err,
 		)
 		message := "上游解析失败"
@@ -142,6 +221,15 @@ func (h *Handler) dispatch(c *gin.Context) {
 	if request.SaveToPhotos != nil {
 		saveToPhotos = *request.SaveToPhotos
 	}
+
+	h.logger.Info("dispatch media parsed",
+		"platform", selected.Platform(),
+		"title", result.Title,
+		"items", len(result.Items),
+		"album_name", albumName,
+		"save_to_photos", saveToPhotos,
+		"headers", len(result.Headers),
+	)
 
 	task := model.TaskRequest{
 		TaskID:       model.NewTaskID(time.Now()),
@@ -186,6 +274,24 @@ func (h *Handler) fail(c *gin.Context, status int, message string) {
 		Code:    status,
 		Message: message,
 	})
+}
+
+func previewBytes(data []byte, limit int) (string, bool) {
+	if len(data) == 0 {
+		return "", false
+	}
+	if len(data) <= limit {
+		return string(data), false
+	}
+	return string(data[:limit]), true
+}
+
+func truncateRunes(value string, limit int) string {
+	runes := []rune(value)
+	if len(runes) <= limit {
+		return value
+	}
+	return string(runes[:limit]) + "..."
 }
 
 func serveBrandAsset(c *gin.Context, contentType string, data []byte) {

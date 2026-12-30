@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -85,6 +87,32 @@ func TestDispatchRequiresAuthentication(t *testing.T) {
 	recorder := doDispatch(engine, "", `{"raw_text":"https://xhslink.com/a/abc"}`)
 	if recorder.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d, want 401", recorder.Code)
+	}
+}
+
+func TestDispatchLogsRequestDetailsForInvalidJSON(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+	engine := NewRouter(testConfig(), nil, &fakeDispatcher{}, logger)
+
+	recorder := doDispatch(engine, "router-secret", `{"raw_text":`)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", recorder.Code)
+	}
+	logs := buf.String()
+	for _, want := range []string{
+		"dispatch request received",
+		"dispatch request rejected",
+		"reason=invalid_json",
+		`body="{\"raw_text\":`,
+	} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("log does not contain %q:\n%s", want, logs)
+		}
+	}
+	if strings.Contains(logs, "router-secret") {
+		t.Errorf("log must not contain raw router token:\n%s", logs)
 	}
 }
 

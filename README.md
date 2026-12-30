@@ -570,6 +570,12 @@ launchctl load ~/Library/LaunchAgents/com.livehub.macos.plist
 
 3. 添加操作 **「显示通知」**，内容填入上一步返回的 `message` 字段。
 
+> **401 排查**：Router 日志会记录 `unauthorized request`，包含 `reason`（`missing_authorization_header` / `unsupported_authorization_scheme` / `empty_bearer_token` / `token_mismatch`）、请求路径、客户端 IP、请求头名称、Body 预览、Token 长度与 SHA-256 指纹前缀；明文 Token 不会写入日志。查看日志：
+>
+> ```bash
+> docker compose logs -f livehub-router
+> ```
+
 ---
 
 ## 🛠️ macOS Live Photo 合成实现要点（供开发者 / AI 参考）
