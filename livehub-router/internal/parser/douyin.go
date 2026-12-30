@@ -48,7 +48,12 @@ type Douyin struct {
 func NewDouyin(opts DouyinOptions) (*Douyin, error) {
 	path := opts.Path
 	if strings.TrimSpace(path) == "" {
-		path = "/api/v1/douyin/video"
+		// A full endpoint URL (for example .../api/v1/douyin/video) already
+		// carries its path; only bare base URLs get the default path.
+		base, parseErr := url.Parse(strings.TrimSpace(opts.BaseURL))
+		if parseErr != nil || strings.Trim(base.Path, "/") == "" {
+			path = "/api/v1/douyin/video"
+		}
 	}
 	endpoint, err := joinEndpoint(opts.BaseURL, path)
 	if err != nil {

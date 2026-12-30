@@ -13,14 +13,12 @@ server:
 upstreams:
   # Existing nfe-w/xhs_pic_download deployment.
   # The enhanced build returns items[] with exact Live Photo pairing.
-  xhs_api: "http://CHANGE_ME_NAS_IP:7776"
-  xhs_path: "/getXhsPicUrl"
+  xhs_api: "http://CHANGE_ME_NAS_IP:7776/getXhsPicUrl"
   # Optional xiaohongshu.com cookie; improves success rate for note pages.
   xhs_cookie: ""
 
   # Existing dtk 5.x deployment.
-  douyin_api: "http://CHANGE_ME_NAS_IP:10088"
-  douyin_path: "/api/v1/douyin/video"
+  douyin_api: "http://CHANGE_ME_NAS_IP:10088/api/v1/douyin/video"
   douyin_api_key: "CHANGE_ME"
   # Classic v4 fallback only: /api/hybrid/video_data + this flag.
   douyin_minimal: false

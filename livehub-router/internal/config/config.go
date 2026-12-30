@@ -36,10 +36,8 @@ type ServerConfig struct {
 // UpstreamsConfig points at the platform parser services.
 type UpstreamsConfig struct {
 	XHSAPI       string `yaml:"xhs_api"`
-	XHSPath      string `yaml:"xhs_path"`
 	XHSCookie    string `yaml:"xhs_cookie"`
 	DouyinAPI    string `yaml:"douyin_api"`
-	DouyinPath   string `yaml:"douyin_path"`
 	DouyinAPIKey string `yaml:"douyin_api_key"`
 	// DouyinMinimal only affects the classic v4 hybrid endpoint. The dtk 5.x
 	// endpoint ignores it.
@@ -103,8 +101,6 @@ func Default() Config {
 			WriteTimeoutSeconds: 90,
 		},
 		Upstreams: UpstreamsConfig{
-			XHSPath:           "/getXhsPicUrl",
-			DouyinPath:        "/api/v1/douyin/video",
 			DouyinMinimal:     false,
 			DouyinWaitSeconds: 15,
 			DouyinIncludeRaw:  true,
@@ -162,10 +158,18 @@ func (c *Config) Validate() error {
 	if c.Server.WriteTimeoutSeconds <= 0 {
 		problems = append(problems, errors.New("server.write_timeout_seconds must be greater than 0"))
 	}
-	if err := validateHTTPURL("upstreams.xhs_api", c.Upstreams.XHSAPI); err != nil {
+	if err := validateEndpointURL(
+		"upstreams.xhs_api",
+		c.Upstreams.XHSAPI,
+		"http://<NAS_IP>:7776/getXhsPicUrl",
+	); err != nil {
 		problems = append(problems, err)
 	}
-	if err := validateHTTPURL("upstreams.douyin_api", c.Upstreams.DouyinAPI); err != nil {
+	if err := validateEndpointURL(
+		"upstreams.douyin_api",
+		c.Upstreams.DouyinAPI,
+		"http://<NAS_IP>:10088/api/v1/douyin/video",
+	); err != nil {
 		problems = append(problems, err)
 	}
 	if c.Upstreams.TimeoutSeconds <= 0 {
@@ -245,10 +249,8 @@ func applyEnv(c *Config) error {
 
 	setString(&c.Server.AuthToken, "LIVEHUB_AUTH_TOKEN")
 	setString(&c.Upstreams.XHSAPI, "LIVEHUB_XHS_API")
-	setString(&c.Upstreams.XHSPath, "LIVEHUB_XHS_PATH")
 	setString(&c.Upstreams.XHSCookie, "LIVEHUB_XHS_COOKIE")
 	setString(&c.Upstreams.DouyinAPI, "LIVEHUB_DOUYIN_API")
-	setString(&c.Upstreams.DouyinPath, "LIVEHUB_DOUYIN_PATH")
 	setString(&c.Upstreams.DouyinAPIKey, "LIVEHUB_DOUYIN_API_KEY")
 	setString(&c.MacOSAgent.Endpoint, "LIVEHUB_MACOS_ENDPOINT")
 	setString(&c.MacOSAgent.AuthToken, "LIVEHUB_MACOS_TOKEN")
@@ -296,6 +298,20 @@ func applyEnv(c *Config) error {
 	}
 
 	return errors.Join(errs...)
+}
+
+func validateEndpointURL(name, raw, example string) error {
+	if err := validateHTTPURL(name, raw); err != nil {
+		return err
+	}
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return fmt.Errorf("%s is not a valid URL: %w", name, err)
+	}
+	if strings.TrimRight(parsed.Path, "/") == "" {
+		return fmt.Errorf("%s must include the full endpoint path (for example %s)", name, example)
+	}
+	return nil
 }
 
 func validateHTTPURL(name, raw string) error {

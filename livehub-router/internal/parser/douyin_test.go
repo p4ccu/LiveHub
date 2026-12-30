@@ -584,3 +584,26 @@ func TestDouyinDtkPollingTerminalStates(t *testing.T) {
 		})
 	}
 }
+
+func TestDouyinFullEndpointURLKeepsItsPath(t *testing.T) {
+	var gotPath string
+	server := newDouyinServer(t, `{"data":{"downloads":{"video":"https://video.example/out.mp4"}}}`, func(r *http.Request) {
+		gotPath = r.URL.Path
+	})
+	defer server.Close()
+
+	adapter, err := NewDouyin(DouyinOptions{
+		BaseURL: server.URL + "/custom/endpoint",
+		APIKey:  "dtk_test",
+		Client:  server.Client(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adapter.Parse(context.Background(), "https://v.douyin.com/abc/"); err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if gotPath != "/custom/endpoint" {
+		t.Fatalf("request path = %q, want /custom/endpoint", gotPath)
+	}
+}

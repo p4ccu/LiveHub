@@ -14,8 +14,8 @@ import (
 func setRequiredEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("LIVEHUB_AUTH_TOKEN", "router-secret")
-	t.Setenv("LIVEHUB_XHS_API", "http://xhs-parser:7776")
-	t.Setenv("LIVEHUB_DOUYIN_API", "http://douyin-parser:80")
+	t.Setenv("LIVEHUB_XHS_API", "http://xhs-parser:7776/getXhsPicUrl")
+	t.Setenv("LIVEHUB_DOUYIN_API", "http://douyin-parser:80/api/v1/douyin/video")
 	t.Setenv("LIVEHUB_MACOS_ENDPOINT", "http://mac-agent:9090/api/v1/tasks")
 	t.Setenv("LIVEHUB_MACOS_TOKEN", "mac-secret")
 }
@@ -47,8 +47,11 @@ func TestLoadEnvironmentOnly(t *testing.T) {
 	if cfg.Upstreams.DouyinMinimal {
 		t.Error("douyin_minimal should be false")
 	}
-	if cfg.Upstreams.XHSPath != "/getXhsPicUrl" {
-		t.Errorf("default xhs path = %q", cfg.Upstreams.XHSPath)
+	if cfg.Upstreams.XHSAPI != "http://xhs-parser:7776/getXhsPicUrl" {
+		t.Errorf("xhs api = %q", cfg.Upstreams.XHSAPI)
+	}
+	if cfg.Upstreams.DouyinAPI != "http://douyin-parser:80/api/v1/douyin/video" {
+		t.Errorf("douyin api = %q", cfg.Upstreams.DouyinAPI)
 	}
 	if cfg.MacOSAgentTimeout().Seconds() != 30 {
 		t.Errorf("mac timeout = %v", cfg.MacOSAgentTimeout())
@@ -68,11 +71,28 @@ func TestLoadRejectsBareHostURLsWithClearError(t *testing.T) {
 	}
 }
 
-func TestValidateRejectsMacOSEndpointWithoutTaskPath(t *testing.T) {
+func TestValidateRejectsUpstreamEndpointWithoutPath(t *testing.T) {
 	cfg := Default()
 	cfg.Server.AuthToken = "router-secret"
 	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776"
 	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80"
+	cfg.MacOSAgent.Endpoint = "http://mac-agent:9090/api/v1/tasks"
+	cfg.MacOSAgent.AuthToken = "mac-secret"
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "full endpoint path") {
+		t.Fatalf("Validate() error = %v, want full endpoint path errors", err)
+	}
+	if !strings.Contains(err.Error(), "/getXhsPicUrl") || !strings.Contains(err.Error(), "/api/v1/douyin/video") {
+		t.Fatalf("Validate() error = %v, want both endpoint examples", err)
+	}
+}
+
+func TestValidateRejectsMacOSEndpointWithoutTaskPath(t *testing.T) {
+	cfg := Default()
+	cfg.Server.AuthToken = "router-secret"
+	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776/getXhsPicUrl"
+	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80/api/v1/douyin/video"
 	cfg.MacOSAgent.Endpoint = "http://mac-agent:9090"
 	cfg.MacOSAgent.AuthToken = "mac-secret"
 
@@ -137,8 +157,8 @@ func TestLoadEnvironmentTimeoutOverrides(t *testing.T) {
 func TestValidateRejectsDouyinWaitLongerThanUpstreamTimeout(t *testing.T) {
 	cfg := Default()
 	cfg.Server.AuthToken = "router-secret"
-	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776"
-	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80"
+	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776/getXhsPicUrl"
+	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80/api/v1/douyin/video"
 	cfg.MacOSAgent.Endpoint = "http://mac-agent:9090/api/v1/tasks"
 	cfg.MacOSAgent.AuthToken = "mac-secret"
 	cfg.Upstreams.TimeoutSeconds = 10
@@ -167,9 +187,8 @@ server:
   read_timeout_seconds: 11
   write_timeout_seconds: 12
 upstreams:
-  xhs_api: "http://file-xhs:7776"
-  xhs_path: "/getXhsPicUrl"
-  douyin_api: "http://file-douyin:80"
+  xhs_api: "http://file-xhs:7776/getXhsPicUrl"
+  douyin_api: "http://file-douyin:80/api/v1/douyin/video"
   douyin_minimal: false
   douyin_wait_seconds: 5
   timeout_seconds: 7
@@ -199,8 +218,11 @@ defaults:
 	if cfg.Server.ReadTimeoutSeconds != 11 || cfg.Server.WriteTimeoutSeconds != 12 {
 		t.Errorf("server timeouts = %d/%d", cfg.Server.ReadTimeoutSeconds, cfg.Server.WriteTimeoutSeconds)
 	}
-	if cfg.Upstreams.XHSAPI != "http://file-xhs:7776" {
+	if cfg.Upstreams.XHSAPI != "http://file-xhs:7776/getXhsPicUrl" {
 		t.Errorf("xhs api = %q", cfg.Upstreams.XHSAPI)
+	}
+	if cfg.Upstreams.DouyinAPI != "http://file-douyin:80/api/v1/douyin/video" {
+		t.Errorf("douyin api = %q", cfg.Upstreams.DouyinAPI)
 	}
 	if cfg.Upstreams.DouyinMinimal {
 		t.Error("douyin_minimal from file should be false")
@@ -250,14 +272,11 @@ func TestExampleConfigIsValid(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("config.example.yaml does not validate: %v", err)
 	}
-	if cfg.Upstreams.XHSAPI != "http://CHANGE_ME_NAS_IP:7776" {
+	if cfg.Upstreams.XHSAPI != "http://CHANGE_ME_NAS_IP:7776/getXhsPicUrl" {
 		t.Errorf("example xhs api = %q", cfg.Upstreams.XHSAPI)
 	}
-	if cfg.Upstreams.DouyinAPI != "http://CHANGE_ME_NAS_IP:10088" {
+	if cfg.Upstreams.DouyinAPI != "http://CHANGE_ME_NAS_IP:10088/api/v1/douyin/video" {
 		t.Errorf("example douyin api = %q", cfg.Upstreams.DouyinAPI)
-	}
-	if cfg.Upstreams.DouyinPath != "/api/v1/douyin/video" {
-		t.Errorf("example douyin path = %q", cfg.Upstreams.DouyinPath)
 	}
 	if !cfg.Upstreams.DouyinIncludeRaw || cfg.Upstreams.DouyinWaitSeconds != 15 {
 		t.Errorf("example douyin options = %+v", cfg.Upstreams)

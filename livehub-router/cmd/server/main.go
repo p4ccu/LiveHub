@@ -59,7 +59,6 @@ func run() error {
 
 	xhsParser, err := parser.NewXHS(parser.XHSOptions{
 		BaseURL: cfg.Upstreams.XHSAPI,
-		Path:    cfg.Upstreams.XHSPath,
 		Cookie:  cfg.Upstreams.XHSCookie,
 		Client:  upstreamClient,
 	})
@@ -70,7 +69,6 @@ func run() error {
 	douyinWaitSeconds := cfg.Upstreams.DouyinWaitSeconds
 	douyinParser, err := parser.NewDouyin(parser.DouyinOptions{
 		BaseURL:        cfg.Upstreams.DouyinAPI,
-		Path:           cfg.Upstreams.DouyinPath,
 		APIKey:         cfg.Upstreams.DouyinAPIKey,
 		Minimal:        cfg.Upstreams.DouyinMinimal,
 		WaitSeconds:    douyinWaitSeconds,

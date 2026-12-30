@@ -52,8 +52,8 @@ func (d *fakeDispatcher) Dispatch(ctx context.Context, task model.TaskRequest) e
 func testConfig() *config.Config {
 	cfg := config.Default()
 	cfg.Server.AuthToken = "router-secret"
-	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776"
-	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80"
+	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776/getXhsPicUrl"
+	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80/api/v1/douyin/video"
 	cfg.MacOSAgent.Endpoint = "http://mac-agent:9090/api/v1/tasks"
 	cfg.MacOSAgent.AuthToken = "mac-secret"
 	return &cfg

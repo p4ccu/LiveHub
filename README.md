@@ -73,9 +73,8 @@ services:
     environment:
       TZ: Asia/Shanghai
       LIVEHUB_AUTH_TOKEN: "CHANGE_ME"
-      LIVEHUB_XHS_API: "http://<NAS_IP>:7776"
-      LIVEHUB_DOUYIN_API: "http://<NAS_IP>:10088"
-      LIVEHUB_DOUYIN_PATH: "/api/v1/douyin/video"
+      LIVEHUB_XHS_API: "http://<NAS_IP>:7776/getXhsPicUrl"
+      LIVEHUB_DOUYIN_API: "http://<NAS_IP>:10088/api/v1/douyin/video"
       LIVEHUB_DOUYIN_API_KEY: "CHANGE_ME"
       LIVEHUB_MACOS_ENDPOINT: "http://<MAC_IP>:9090/api/v1/tasks"
       LIVEHUB_MACOS_TOKEN: "CHANGE_ME"
@@ -287,12 +286,10 @@ server:
   write_timeout_seconds: 90
 
 upstreams:
-  xhs_api: "http://<NAS_IP>:7776"     # 已部署的 xhs_pic_download 增强版
-  xhs_path: "/getXhsPicUrl"
-  xhs_cookie: ""                           # 可选，小红书 Cookie
-  douyin_api: "http://<NAS_IP>:10088" # 已部署的 dtk 5.x（nginx /api）
-  douyin_path: "/api/v1/douyin/video"
-  douyin_api_key: "dtk_xxx"                # 写入 .env，勿提交真实 Key
+  xhs_api: "http://<NAS_IP>:7776/getXhsPicUrl"  # 已部署的 xhs_pic_download 增强版
+  xhs_cookie: ""                                # 可选，小红书 Cookie
+  douyin_api: "http://<NAS_IP>:10088/api/v1/douyin/video" # 已部署的 dtk 5.x（nginx /api）
+  douyin_api_key: "dtk_xxx"                     # 写入 .env，勿提交真实 Key
   douyin_minimal: false                    # 仅经典 v4 生效
   douyin_wait_seconds: 15                  # dtk 长轮询窗口，超时后自动轮询任务
   douyin_include_raw: true                 # 获取抖音实况视频地址
@@ -329,7 +326,7 @@ curl http://127.0.0.1:10099/healthz
 curl https://<DOMAIN>/livehub/healthz
 ```
 
-> `.env` 中的 `XHS_API`、`DOUYIN_API` 需指向实际 LAN 地址，`MACOS_ENDPOINT` 需改成 Mac mini 的局域网地址。`DOUYIN_API_KEY` 为 dtk 5.x 的 `dtk_...` 密钥，真实值只保存在 `.env`。
+> `.env` 中的 `XHS_API`、`DOUYIN_API` 需填写实际 LAN 上的完整 endpoint URL（含协议与接口路径），`MACOS_ENDPOINT` 需改成 Mac mini 的局域网完整任务地址。`DOUYIN_API_KEY` 为 dtk 5.x 的 `dtk_...` 密钥，真实值只保存在 `.env`。
 
 Router 的所有配置均可通过环境变量覆盖。
 
@@ -355,11 +352,9 @@ Router 的所有配置均可通过环境变量覆盖。
 | `LIVEHUB_WRITE_TIMEOUT` | `90` | 否 | HTTP 服务写超时（秒） |
 | `LIVEHUB_UPSTREAM_TIMEOUT` | `40` | 否 | 上游解析请求与轮询总超时（秒） |
 | `LIVEHUB_MACOS_TIMEOUT` | `30` | 否 | 调用 macOS Agent 超时（秒） |
-| `LIVEHUB_XHS_API` | 无 | 是 | 小红书解析服务地址（不含路径），必须完整写法如 `http://<NAS_IP>:7776` |
-| `LIVEHUB_XHS_PATH` | `/getXhsPicUrl` | 否 | 小红书解析路径 |
+| `LIVEHUB_XHS_API` | 无 | 是 | 小红书解析完整 endpoint（含协议与路径），如 `http://<NAS_IP>:7776/getXhsPicUrl` |
 | `LIVEHUB_XHS_COOKIE` | 空 | 否 | 可选小红书 Cookie |
-| `LIVEHUB_DOUYIN_API` | 无 | 是 | dtk 5.x 地址，必须完整写法如 `http://<NAS_IP>:10088` |
-| `LIVEHUB_DOUYIN_PATH` | `/api/v1/douyin/video` | 否 | dtk 内容接口 |
+| `LIVEHUB_DOUYIN_API` | 无 | 是 | dtk 5.x 完整 endpoint（含协议与路径），如 `http://<NAS_IP>:10088/api/v1/douyin/video` |
 | `LIVEHUB_DOUYIN_API_KEY` | 无 | 是 | dtk API Key（`dtk_...`） |
 | `LIVEHUB_DOUYIN_WAIT` | `15` | 否 | dtk 长轮询秒数（0–300，且不得超过 `LIVEHUB_UPSTREAM_TIMEOUT`；`0` 表示不等待） |
 | `LIVEHUB_DOUYIN_INCLUDE_RAW` | `true` | 否 | 返回原始 aweme，用于抖音实况 |
