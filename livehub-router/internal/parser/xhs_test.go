@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/p4ccu/LiveHub/livehub-router/internal/model"
@@ -268,6 +270,60 @@ func TestXHSAuthorAliases(t *testing.T) {
 				t.Errorf("author = %q, want %q", result.Author, test.want)
 			}
 		})
+	}
+}
+
+type xhsRoutingClient struct {
+	upstream *http.Client
+	pageHTML string
+}
+
+func (c *xhsRoutingClient) Do(req *http.Request) (*http.Response, error) {
+	if req.Method == http.MethodGet && req.URL.Hostname() == "xhslink.com" {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"text/html; charset=utf-8"}},
+			Body:       io.NopCloser(strings.NewReader(c.pageHTML)),
+			Request:    req,
+		}, nil
+	}
+	return c.upstream.Do(req)
+}
+
+func TestXHSPageAuthorFallback(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"picUrlArray": []string{"https://ci.xiaohongshu.com/a.jpg"},
+			"items": []map[string]any{{
+				"type":     "image",
+				"imageUrl": "https://ci.xiaohongshu.com/a.jpg",
+			}},
+		})
+	}))
+	defer server.Close()
+
+	html := `<script>window.__INITIAL_STATE__={"comments":[{"user":{"nickname":"评论者"}}],"noteData":{"desc":"笔记","user":{"userId":"1","nickName":"笔记作者"}}}</script>`
+	adapter, err := NewXHS(XHSOptions{
+		BaseURL:         server.URL,
+		Client:          &xhsRoutingClient{upstream: server.Client(), pageHTML: html},
+		FetchPageAuthor: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := adapter.Parse(context.Background(), "https://xhslink.com/o/abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Author != "笔记作者" {
+		t.Errorf("author = %q, want 笔记作者", result.Author)
+	}
+}
+
+func TestParseXHSAuthorFromHTMLPrefersNoteAuthor(t *testing.T) {
+	html := []byte(`{"comments":[{"user":{"nickname":"评论者"}}],"noteData":{"user":{"nickName":"\u7b14\u8bb0\u4f5c\u8005"}}}`)
+	if got := parseXHSAuthorFromHTML(html); got != "笔记作者" {
+		t.Errorf("author = %q, want 笔记作者", got)
 	}
 }
 

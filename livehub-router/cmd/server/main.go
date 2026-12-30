@@ -58,9 +58,10 @@ func run() error {
 	upstreamClient := &http.Client{Timeout: cfg.UpstreamTimeout()}
 
 	xhsParser, err := parser.NewXHS(parser.XHSOptions{
-		BaseURL: cfg.Upstreams.XHSAPI,
-		Cookie:  cfg.Upstreams.XHSCookie,
-		Client:  upstreamClient,
+		BaseURL:         cfg.Upstreams.XHSAPI,
+		Cookie:          cfg.Upstreams.XHSCookie,
+		Client:          upstreamClient,
+		FetchPageAuthor: true,
 	})
 	if err != nil {
 		return fmt.Errorf("configure xhs parser: %w", err)

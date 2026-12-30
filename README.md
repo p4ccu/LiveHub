@@ -268,7 +268,7 @@ Authorization: Bearer <YOUR_SECRET_TOKEN>
 | 抖音解析 dtk 5.x | `http://<NAS_IP>:10088` | `https://<DOMAIN>/api` | 需要 `dtk_...` API Key；Router 调用 `/api/v1/douyin/video` |
 | macOS 合成端 | `http://<MAC_IP>:9090` | 不对外暴露 | `livehub-macos`，由 Router 用 Bearer Token 调用 |
 
-- 小红书适配器优先读取增强版返回的 `items[]`，并传 `import=0`，避免与小红书服务自带的 Live Photo worker 重复入库；只有旧版服务才回退到 `picUrlArray` 顺序配对。
+- 小红书适配器优先读取增强版返回的 `items[]`，并传 `import=0`，避免与小红书服务自带的 Live Photo worker 重复入库；只有旧版服务才回退到 `picUrlArray` 顺序配对。若上游响应没有作者字段，Router 会兜底读取分享页 HTML 中的笔记作者昵称（不影响媒体解析结果）。
 - 抖音适配器兼容 dtk 5.x 与经典 v4：默认走 dtk 5.x（`success/data/error/meta` 信封 + `media` 字段 + `X-API-Key`），若任务超过 `wait` 窗口则自动轮询 `GET /api/v1/tasks/{id}`；`include_raw=true` 用于获取抖音实况视频地址。
 - **密钥安全**：真实 dtk Key 只写入被 `.gitignore` 忽略的 `.env`，`.env.example` / `config.example.yaml` 仅保留占位符。
 

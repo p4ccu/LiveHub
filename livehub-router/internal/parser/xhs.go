@@ -7,9 +7,21 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/p4ccu/LiveHub/livehub-router/internal/model"
+)
+
+const xhsPageUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) " +
+	"AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+
+var (
+	// The note author in XHS's mobile page state uses capital-N nickName,
+	// while commenters use lowercase nickname. Matching the note user object
+	// avoids accidentally taking the first commenter as the author.
+	xhsPageAuthorPattern      = regexp.MustCompile(`"user"\s*:\s*\{[^{}]*"nickName"\s*:\s*"(([^"\\]|\\.)*)"`)
+	xhsPageAuthorLoosePattern = regexp.MustCompile(`"nickName"\s*:\s*"(([^"\\]|\\.)*)"`)
 )
 
 // XHSOptions configures the nfe-w/xhs_pic_download adapter.
@@ -18,13 +30,17 @@ type XHSOptions struct {
 	Path    string
 	Cookie  string
 	Client  HTTPDoer
+	// FetchPageAuthor enables a fallback HTML fetch of the share page when the
+	// upstream parser does not include the author field.
+	FetchPageAuthor bool
 }
 
 // XHS adapts nfe-w/xhs_pic_download (POST /getXhsPicUrl).
 type XHS struct {
-	endpoint string
-	cookie   string
-	client   HTTPDoer
+	endpoint        string
+	cookie          string
+	client          HTTPDoer
+	fetchPageAuthor bool
 }
 
 // NewXHS builds the adapter and validates its endpoint.
@@ -37,7 +53,12 @@ func NewXHS(opts XHSOptions) (*XHS, error) {
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return &XHS{endpoint: endpoint, cookie: opts.Cookie, client: client}, nil
+	return &XHS{
+		endpoint:        endpoint,
+		cookie:          opts.Cookie,
+		client:          client,
+		fetchPageAuthor: opts.FetchPageAuthor,
+	}, nil
 }
 
 // Platform implements Parser.
@@ -135,12 +156,60 @@ func (p *XHS) Parse(ctx context.Context, shareURL string) (*Result, error) {
 		return nil, ErrNoMedia
 	}
 
+	author := extractAuthor(root)
+	if author == "" && p.fetchPageAuthor {
+		author = p.fetchAuthorFromPage(ctx, shareURL)
+	}
+
 	return &Result{
 		Platform: model.PlatformXiaohongshu,
-		Author:   extractAuthor(root),
+		Author:   author,
 		Items:    items,
 		Headers:  xhsHeaders(),
 	}, nil
+}
+
+func (p *XHS) fetchAuthorFromPage(ctx context.Context, shareURL string) string {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, shareURL, nil)
+	if err != nil {
+		return ""
+	}
+	request.Header.Set("User-Agent", xhsPageUserAgent)
+	request.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	request.Header.Set("Accept-Language", "zh-CN,zh;q=0.9")
+	if p.cookie != "" {
+		request.Header.Set("Cookie", p.cookie)
+	}
+
+	response, err := p.client.Do(request)
+	if err != nil {
+		return ""
+	}
+	body, err := readLimitedBody(response)
+	if err != nil || response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return ""
+	}
+	return parseXHSAuthorFromHTML(body)
+}
+
+func parseXHSAuthorFromHTML(body []byte) string {
+	if match := xhsPageAuthorPattern.FindSubmatch(body); len(match) > 1 {
+		if author := unquoteJSONString(match[1]); author != "" {
+			return author
+		}
+	}
+	if match := xhsPageAuthorLoosePattern.FindSubmatch(body); len(match) > 1 {
+		return unquoteJSONString(match[1])
+	}
+	return ""
+}
+
+func unquoteJSONString(raw []byte) string {
+	var value string
+	if err := json.Unmarshal([]byte(`"`+string(raw)+`"`), &value); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(value)
 }
 
 // xhsStructuredItems uses the explicit image/Live Photo/video pairing from the
