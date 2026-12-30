@@ -139,41 +139,10 @@ func Load(path string) (*Config, error) {
 	if err := applyEnv(&cfg); err != nil {
 		return nil, err
 	}
-	cfg.Upstreams.XHSAPI = normalizeHTTPURL(cfg.Upstreams.XHSAPI, "")
-	cfg.Upstreams.DouyinAPI = normalizeHTTPURL(cfg.Upstreams.DouyinAPI, "")
-	cfg.MacOSAgent.Endpoint = normalizeHTTPURL(cfg.MacOSAgent.Endpoint, "/api/v1/tasks")
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 	return &cfg, nil
-}
-
-// normalizeHTTPURL makes first-run configuration forgiving: bare host:port
-// values get an http:// scheme, and the macOS endpoint gets its default task
-// path when the operator only entered host:port.
-func normalizeHTTPURL(raw, defaultPath string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return trimmed
-	}
-	if !strings.Contains(trimmed, "://") {
-		trimmed = "http://" + trimmed
-	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil {
-		return trimmed
-	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return trimmed
-	}
-	if defaultPath != "" {
-		path := strings.TrimRight(parsed.Path, "/")
-		if path == "" {
-			path = defaultPath
-		}
-		parsed.Path = path
-	}
-	return parsed.String()
 }
 
 // Validate rejects configurations that would start an insecure or unusable
@@ -213,6 +182,12 @@ func (c *Config) Validate() error {
 	}
 	if err := validateHTTPURL("macos_agent.endpoint", c.MacOSAgent.Endpoint); err != nil {
 		problems = append(problems, err)
+	} else if parsed, err := url.Parse(strings.TrimSpace(c.MacOSAgent.Endpoint)); err == nil {
+		if !strings.HasSuffix(strings.TrimRight(parsed.Path, "/"), "/api/v1/tasks") {
+			problems = append(problems, errors.New(
+				"macos_agent.endpoint must include the /api/v1/tasks path (for example http://<MAC_IP>:9090/api/v1/tasks)",
+			))
+		}
 	}
 	if strings.TrimSpace(c.MacOSAgent.AuthToken) == "" {
 		problems = append(problems, errors.New("macos_agent.auth_token is required (set LIVEHUB_MACOS_TOKEN)"))
@@ -327,6 +302,9 @@ func validateHTTPURL(name, raw string) error {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return fmt.Errorf("%s is required", name)
+	}
+	if !strings.Contains(raw, "://") {
+		return fmt.Errorf("%s must start with http:// or https:// (for example http://<NAS_IP>:<port>)", name)
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil {

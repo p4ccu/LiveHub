@@ -47,7 +47,7 @@
 | TP-040 | REQ-BRAND | 功能 | Router 品牌资源 `/logo.svg` `/logo.png` `/favicon.ico` `/favicon.svg` 与 `/` 品牌页 | 200、Content-Type 正确、HTML 引用 Logo | `livehub-router/internal/handler/handler_test.go`（`TestBrandAssetsAndLandingPage`） | 已覆盖 |
 | TP-041 | REQ-BRAND | 功能 | macOS AppIcon 与 SwiftUI 控制台品牌 Logo；Docker/Unraid 图标 label | 构建产物含 `AppIcon.icns`/`logo.png`，控制台显示 Logo，Compose icon 指向仓库 Logo | `livehub-macos/Resources/*` / `UI/BrandLogo.swift` / `docker-compose.yml` | 已编译验证 |
 | TP-042 | REQ-ALBUM | 功能 | 小红书/抖音平台默认相簿；请求 `album_name` 覆盖 | XHS 用 `xhs_album_name`、抖音用 `douyin_album_name`；为空回退通用名；显式请求最高优先 | `livehub-router/internal/config/config_test.go` / `handler_test.go` | 已覆盖 |
-| TP-043 | REQ-FIRST-BOOT | 边界 | 首次启动配置只填 `host:port` / `MACOS_ENDPOINT` 缺路径 | 自动补 `http://`；macOS endpoint 自动补 `/api/v1/tasks`；通过启动校验 | `livehub-router/internal/config/config_test.go`（`TestLoadNormalizesBareHostURLs`） | 已覆盖 |
+| TP-043 | REQ-FIRST-BOOT | 边界 | 首次启动配置裸 `host:port` / `MACOS_ENDPOINT` 缺路径 | 严格拒绝并给出含 `http://`/`/api/v1/tasks` 示例的清晰错误；Compose/.env.example 提供样例 | `livehub-router/internal/config/config_test.go`（`TestLoadRejectsBareHostURLsWithClearError` / `TestValidateRejectsMacOSEndpointWithoutTaskPath`） | 已覆盖 |
 
 ## 覆盖维度自检
 - [x] 正向路径

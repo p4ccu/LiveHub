@@ -55,33 +55,30 @@ func TestLoadEnvironmentOnly(t *testing.T) {
 	}
 }
 
-func TestLoadNormalizesBareHostURLs(t *testing.T) {
+func TestLoadRejectsBareHostURLsWithClearError(t *testing.T) {
 	setRequiredEnv(t)
 	t.Setenv("LIVEHUB_XHS_API", "192.168.0.145:7776")
-	t.Setenv("LIVEHUB_DOUYIN_API", "192.168.0.145:10088")
-	t.Setenv("LIVEHUB_MACOS_ENDPOINT", "192.168.0.88:11007")
 
-	cfg, err := Load("")
-	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+	_, err := Load("")
+	if err == nil {
+		t.Fatal("Load() should reject bare host:port without scheme")
 	}
-	if cfg.Upstreams.XHSAPI != "http://192.168.0.145:7776" {
-		t.Errorf("xhs api = %q", cfg.Upstreams.XHSAPI)
+	if !strings.Contains(err.Error(), "http://") {
+		t.Fatalf("error should tell the user to add http://, got: %v", err)
 	}
-	if cfg.Upstreams.DouyinAPI != "http://192.168.0.145:10088" {
-		t.Errorf("douyin api = %q", cfg.Upstreams.DouyinAPI)
-	}
-	if cfg.MacOSAgent.Endpoint != "http://192.168.0.88:11007/api/v1/tasks" {
-		t.Errorf("macos endpoint = %q", cfg.MacOSAgent.Endpoint)
-	}
+}
 
-	t.Setenv("LIVEHUB_MACOS_ENDPOINT", "http://192.168.0.88:11007/")
-	cfg, err = Load("")
-	if err != nil {
-		t.Fatalf("Load() root endpoint error = %v", err)
-	}
-	if cfg.MacOSAgent.Endpoint != "http://192.168.0.88:11007/api/v1/tasks" {
-		t.Errorf("root macos endpoint = %q", cfg.MacOSAgent.Endpoint)
+func TestValidateRejectsMacOSEndpointWithoutTaskPath(t *testing.T) {
+	cfg := Default()
+	cfg.Server.AuthToken = "router-secret"
+	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776"
+	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80"
+	cfg.MacOSAgent.Endpoint = "http://mac-agent:9090"
+	cfg.MacOSAgent.AuthToken = "mac-secret"
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "/api/v1/tasks") {
+		t.Fatalf("Validate() error = %v, want missing /api/v1/tasks path error", err)
 	}
 }
 

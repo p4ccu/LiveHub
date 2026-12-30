@@ -3,6 +3,12 @@
 # The router is stateless with no host volume mounts, so PUID/PGID mapping is
 # intentionally not used (it runs as Dockerfile USER 10001:10001).
 #
+# 地址类变量必须填完整 URL（含 http:// 或 https://），不要只填 host:port：
+#   XHS_API=http://<NAS_IP>:7776
+#   DOUYIN_API=http://<NAS_IP>:10088
+#   MACOS_ENDPOINT=http://<MAC_IP>:9090/api/v1/tasks
+# MACOS_ENDPOINT 的端口必须与 macOS 控制台「服务端口」一致，且必须带 /api/v1/tasks。
+#
 #   cp .env.example .env       # fill tokens, API key and LAN addresses
 #   docker compose up -d --build
 #   docker compose ps
