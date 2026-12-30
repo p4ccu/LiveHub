@@ -554,9 +554,9 @@ launchctl load ~/Library/LaunchAgents/com.livehub.macos.plist
 
 ### 第三步：配置 iOS 快捷指令 (Shortcuts)
 
-> **快捷指令模板**：[Livehub 媒体下载](https://www.icloud.com/shortcuts/49bac15604254a1399bdf4cf573efc11)
+> **快捷指令模板**：[Livehub 媒体下载](https://www.icloud.com/shortcuts/215fb6d6ad8944e5b00f572f5a305723)
 >
-> 模板内不包含真实 Token、域名或内网地址，仅有注释中的示例占位地址；导入后请把「请填写Livehub接口地址」和「请填写Livehub服务通信密钥」替换为你自己的完整 dispatch URL 与 `ROUTER_TOKEN`（保留 `Bearer ` 前缀）。
+> 模板已优化共享表单数据范围（URL、富文本、文本）；不包含真实 Token、域名或内网地址，仅有注释中的示例占位地址。导入后请把「请填写Livehub接口地址」和「请填写Livehub服务通信密钥」替换为你自己的完整 dispatch URL 与 `ROUTER_TOKEN`（保留 `Bearer ` 前缀）。
 
 1. 新建快捷指令，命名为 **「保存到实况中枢」**，在详情中开启 **「在共享表单中显示」**（接收类型：URL、文本）。
 2. 添加操作 **「获取 URL 内容」**：
