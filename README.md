@@ -355,16 +355,16 @@ Router 的所有配置均可通过环境变量覆盖。
 | `LIVEHUB_WRITE_TIMEOUT` | `90` | 否 | HTTP 服务写超时（秒） |
 | `LIVEHUB_UPSTREAM_TIMEOUT` | `40` | 否 | 上游解析请求与轮询总超时（秒） |
 | `LIVEHUB_MACOS_TIMEOUT` | `30` | 否 | 调用 macOS Agent 超时（秒） |
-| `LIVEHUB_XHS_API` | 无 | 是 | 小红书解析服务地址（不含路径） |
+| `LIVEHUB_XHS_API` | 无 | 是 | 小红书解析服务地址（不含路径）；支持纯 `host:port`，自动补 `http://` |
 | `LIVEHUB_XHS_PATH` | `/getXhsPicUrl` | 否 | 小红书解析路径 |
 | `LIVEHUB_XHS_COOKIE` | 空 | 否 | 可选小红书 Cookie |
-| `LIVEHUB_DOUYIN_API` | 无 | 是 | dtk 5.x 地址 |
+| `LIVEHUB_DOUYIN_API` | 无 | 是 | dtk 5.x 地址；支持纯 `host:port`，自动补 `http://` |
 | `LIVEHUB_DOUYIN_PATH` | `/api/v1/douyin/video` | 否 | dtk 内容接口 |
 | `LIVEHUB_DOUYIN_API_KEY` | 无 | 是 | dtk API Key（`dtk_...`） |
 | `LIVEHUB_DOUYIN_WAIT` | `15` | 否 | dtk 长轮询秒数（0–300，且不得超过 `LIVEHUB_UPSTREAM_TIMEOUT`；`0` 表示不等待） |
 | `LIVEHUB_DOUYIN_INCLUDE_RAW` | `true` | 否 | 返回原始 aweme，用于抖音实况 |
 | `LIVEHUB_DOUYIN_MINIMAL` | `false` | 否 | 仅经典 v4 生效 |
-| `LIVEHUB_MACOS_ENDPOINT` | 无 | 是 | macOS Agent 完整任务地址 |
+| `LIVEHUB_MACOS_ENDPOINT` | 无 | 是 | macOS Agent 任务地址；支持纯 `host:port`，自动补 `http://` 与 `/api/v1/tasks` |
 | `LIVEHUB_MACOS_TOKEN` | 无 | 是 | Router -> macOS 的 Bearer Token |
 | `LIVEHUB_ALBUM_NAME` | `LiveHub` | 否 | 通用默认相簿名（平台专属值未设置时回退） |
 | `LIVEHUB_XHS_ALBUM_NAME` | `LiveHub 小红书`（Compose） | 否 | 小红书默认相簿；为空回退 `LIVEHUB_ALBUM_NAME` |

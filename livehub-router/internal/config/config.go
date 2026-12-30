@@ -139,10 +139,41 @@ func Load(path string) (*Config, error) {
 	if err := applyEnv(&cfg); err != nil {
 		return nil, err
 	}
+	cfg.Upstreams.XHSAPI = normalizeHTTPURL(cfg.Upstreams.XHSAPI, "")
+	cfg.Upstreams.DouyinAPI = normalizeHTTPURL(cfg.Upstreams.DouyinAPI, "")
+	cfg.MacOSAgent.Endpoint = normalizeHTTPURL(cfg.MacOSAgent.Endpoint, "/api/v1/tasks")
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 	return &cfg, nil
+}
+
+// normalizeHTTPURL makes first-run configuration forgiving: bare host:port
+// values get an http:// scheme, and the macOS endpoint gets its default task
+// path when the operator only entered host:port.
+func normalizeHTTPURL(raw, defaultPath string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return trimmed
+	}
+	if !strings.Contains(trimmed, "://") {
+		trimmed = "http://" + trimmed
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return trimmed
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return trimmed
+	}
+	if defaultPath != "" {
+		path := strings.TrimRight(parsed.Path, "/")
+		if path == "" {
+			path = defaultPath
+		}
+		parsed.Path = path
+	}
+	return parsed.String()
 }
 
 // Validate rejects configurations that would start an insecure or unusable
