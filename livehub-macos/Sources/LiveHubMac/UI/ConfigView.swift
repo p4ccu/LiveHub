@@ -14,8 +14,8 @@ struct ConfigView: View {
     var body: some View {
         ZStack {
             background
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 12) {
                     header
                     cards
                     if let loadError = model.loadError {
@@ -29,10 +29,12 @@ struct ConfigView: View {
                     }
                     footer
                 }
-                .padding(26)
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.never)
         }
-        .frame(minWidth: 700, minHeight: 580)
+        .frame(minWidth: 720, minHeight: 620)
         .onAppear { model.loadDraft() }
     }
 
@@ -77,15 +79,15 @@ struct ConfigView: View {
     @ViewBuilder
     private var cards: some View {
         if #available(macOS 26.0, *) {
-            GlassEffectContainer(spacing: 18) {
-                VStack(spacing: 18) {
+            GlassEffectContainer(spacing: 12) {
+                VStack(spacing: 12) {
                     statusCard
                     connectionCard
                     storageCard
                 }
             }
         } else {
-            VStack(spacing: 18) {
+            VStack(spacing: 12) {
                 statusCard
                 connectionCard
                 storageCard
@@ -228,15 +230,15 @@ struct ConfigView: View {
         systemImage: String,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Label(title, systemImage: systemImage)
                 .font(.headline)
                 .foregroundStyle(.primary)
             content()
         }
-        .padding(20)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liveHubGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .liveHubGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func fieldRow<Content: View>(
@@ -244,14 +246,14 @@ struct ConfigView: View {
         hint: String? = nil,
         @ViewBuilder field: () -> Content
     ) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.callout.weight(.medium))
                 if let hint {
                     Text(hint).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: 10)
             field()
         }
     }

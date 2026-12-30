@@ -24,3 +24,8 @@
 - `config.Validate()` 要求两个上游 URL 必须包含端点路径；`NewDouyin` 不再重复拼接或覆盖完整 URL 的路径
 - Compose / `.env.example` / `config.example.yaml` / README / `scripts/run-router-local.sh` 已移除 `*_PATH` 变量并给出完整地址样例
 - `go vet ./...` / `go test ./...` / `go test -race ./...` / `docker compose config -q` / 五层测试（5/5）均通过
+
+## macOS 控制台窗口适配验证
+- `ConfigView.swift` 压缩卡片间距与内边距，布局可放入默认窗口；ScrollView 隐藏滚动条（`showsIndicators: false` + `.scrollIndicators(.never)`）
+- `AppWindowManager.swift` 默认内容尺寸调整为 800×740，并按当前屏幕可见区域钳制，最小尺寸 720×620
+- `./scripts/remote-macos-build.sh` 在 Mac 上编译通过（Build complete，生成 LiveHubMac.app）

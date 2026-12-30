@@ -49,6 +49,7 @@
 | TP-042 | REQ-ALBUM | 功能 | 小红书/抖音平台默认相簿；请求 `album_name` 覆盖 | XHS 用 `xhs_album_name`、抖音用 `douyin_album_name`；为空回退通用名；显式请求最高优先 | `livehub-router/internal/config/config_test.go` / `handler_test.go` | 已覆盖 |
 | TP-043 | REQ-FIRST-BOOT | 边界 | 首次启动配置裸 `host:port` / `MACOS_ENDPOINT` 缺路径 | 严格拒绝并给出含 `http://`/`/api/v1/tasks` 示例的清晰错误；Compose/.env.example 提供样例 | `livehub-router/internal/config/config_test.go`（`TestLoadRejectsBareHostURLsWithClearError` / `TestValidateRejectsMacOSEndpointWithoutTaskPath`） | 已覆盖 |
 | TP-044 | REQ-ENDPOINT-MERGE | 功能 | `XHS_PATH`/`DOUYIN_PATH` 合并到 `XHS_API`/`DOUYIN_API` | 完整 endpoint URL 含路径；缺路径被拒绝；解析器不重复拼接 | `livehub-router/internal/config/config_test.go` / `parser/douyin_test.go` | 已覆盖 |
+| TP-045 | REQ-MACOS-WINDOW | 功能 | macOS 控制台默认打开窗口适配内容且右侧无滚动条 | 窗口尺寸按屏幕可用区域限制；紧凑布局放下默认内容；滚动条隐藏 | `livehub-macos/Sources/LiveHubMac/UI/AppWindowManager.swift` / `ConfigView.swift` | 已编译验证 |
 
 ## 覆盖维度自检
 - [x] 正向路径
