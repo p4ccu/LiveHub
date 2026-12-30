@@ -116,6 +116,57 @@ func TestDispatchRejectsUnsupportedPlatform(t *testing.T) {
 	}
 }
 
+func TestDispatchUsesPlatformSpecificAlbumDefaults(t *testing.T) {
+	cfg := testConfig()
+	cfg.Defaults.AlbumName = "FallbackAlbum"
+	cfg.Defaults.XHSAlbumName = "小红书相簿"
+	cfg.Defaults.DouyinAlbumName = "抖音相簿"
+
+	xhsFake := &fakeParser{
+		platform: model.PlatformXiaohongshu,
+		host:     "xhslink.com",
+		result: &parser.Result{
+			Platform: model.PlatformXiaohongshu,
+			Items:    []model.MediaItem{{Type: model.MediaTypeImage, ImageURL: "https://img/1.jpg"}},
+		},
+	}
+	xhsAgent := &fakeDispatcher{}
+	engine := NewRouter(cfg, []parser.Parser{xhsFake}, xhsAgent, nil)
+	if recorder := doDispatch(engine, "router-secret", `{"raw_text":"https://xhslink.com/a/abc"}`); recorder.Code != http.StatusOK {
+		t.Fatalf("xhs dispatch status = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+	if xhsAgent.task.AlbumName != "小红书相簿" {
+		t.Errorf("xhs album = %q, want 小红书相簿", xhsAgent.task.AlbumName)
+	}
+
+	douyinFake := &fakeParser{
+		platform: model.PlatformDouyin,
+		host:     "douyin.com",
+		result: &parser.Result{
+			Platform: model.PlatformDouyin,
+			Items:    []model.MediaItem{{Type: model.MediaTypeVideo, VideoURL: "https://vid/1.mp4"}},
+		},
+	}
+	douyinAgent := &fakeDispatcher{}
+	engine = NewRouter(cfg, []parser.Parser{douyinFake}, douyinAgent, nil)
+	if recorder := doDispatch(engine, "router-secret", `{"raw_text":"https://v.douyin.com/abc/"}`); recorder.Code != http.StatusOK {
+		t.Fatalf("douyin dispatch status = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+	if douyinAgent.task.AlbumName != "抖音相簿" {
+		t.Errorf("douyin album = %q, want 抖音相簿", douyinAgent.task.AlbumName)
+	}
+
+	overrideAgent := &fakeDispatcher{}
+	engine = NewRouter(cfg, []parser.Parser{xhsFake}, overrideAgent, nil)
+	if recorder := doDispatch(engine, "router-secret",
+		`{"raw_text":"https://xhslink.com/a/abc","album_name":"手动相簿"}`); recorder.Code != http.StatusOK {
+		t.Fatalf("override dispatch status = %d", recorder.Code)
+	}
+	if overrideAgent.task.AlbumName != "手动相簿" {
+		t.Errorf("explicit album = %q, want 手动相簿", overrideAgent.task.AlbumName)
+	}
+}
+
 func TestDispatchPicksFirstSupportedLinkFromMultipleURLs(t *testing.T) {
 	fake := &fakeParser{
 		platform: model.PlatformXiaohongshu,

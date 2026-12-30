@@ -366,7 +366,10 @@ Router 的所有配置均可通过环境变量覆盖。
 | `LIVEHUB_DOUYIN_MINIMAL` | `false` | 否 | 仅经典 v4 生效 |
 | `LIVEHUB_MACOS_ENDPOINT` | 无 | 是 | macOS Agent 完整任务地址 |
 | `LIVEHUB_MACOS_TOKEN` | 无 | 是 | Router -> macOS 的 Bearer Token |
-| `LIVEHUB_ALBUM_NAME` | `LiveHub` | 否 | 默认相册名 |
+| `LIVEHUB_ALBUM_NAME` | `LiveHub` | 否 | 通用默认相簿名（平台专属值未设置时回退） |
+| `LIVEHUB_XHS_ALBUM_NAME` | `LiveHub 小红书`（Compose） | 否 | 小红书默认相簿；为空回退 `LIVEHUB_ALBUM_NAME` |
+| `LIVEHUB_DOUYIN_ALBUM_NAME` | `LiveHub 抖音`（Compose） | 否 | 抖音默认相簿；为空回退 `LIVEHUB_ALBUM_NAME` |
+| 优先级 | — | — | 请求体 `album_name` > 平台专属默认 > `LIVEHUB_ALBUM_NAME` |
 | `LIVEHUB_SAVE_TO_PHOTOS` | `true` | 否 | 默认写入「照片」App |
 
 #### 持久化目录与权限

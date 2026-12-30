@@ -136,7 +136,7 @@ func (h *Handler) dispatch(c *gin.Context) {
 
 	albumName := strings.TrimSpace(request.AlbumName)
 	if albumName == "" {
-		albumName = h.cfg.Defaults.AlbumName
+		albumName = h.cfg.Defaults.AlbumNameFor(selected.Platform())
 	}
 	saveToPhotos := h.cfg.Defaults.SaveToPhotos
 	if request.SaveToPhotos != nil {

@@ -1,5 +1,7 @@
 # LiveHub Router only. XHS, dtk and Nginx are existing deployments reached over
 # the LAN; macOS runs natively because PhotoKit is unavailable in containers.
+# The router is stateless with no host volume mounts, so PUID/PGID mapping is
+# intentionally not used (it runs as Dockerfile USER 10001:10001).
 #
 #   cp .env.example .env       # fill tokens, API key and LAN addresses
 #   docker compose up -d --build
@@ -38,6 +40,8 @@ services:
       LIVEHUB_MACOS_ENDPOINT: "${MACOS_ENDPOINT:?请在 .env 中设置 MACOS_ENDPOINT}"
       LIVEHUB_MACOS_TOKEN: "${MACOS_TOKEN:?请在 .env 中设置 MACOS_TOKEN}"
       LIVEHUB_ALBUM_NAME: "${ALBUM_NAME:-LiveHub}"
+      LIVEHUB_XHS_ALBUM_NAME: "${XHS_ALBUM_NAME:-LiveHub 小红书}"
+      LIVEHUB_DOUYIN_ALBUM_NAME: "${DOUYIN_ALBUM_NAME:-LiveHub 抖音}"
       LIVEHUB_SAVE_TO_PHOTOS: "${SAVE_TO_PHOTOS:-true}"
 
     security_opt:

@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/p4ccu/LiveHub/livehub-router/internal/model"
 )
 
 func setRequiredEnv(t *testing.T) {
@@ -50,6 +52,32 @@ func TestLoadEnvironmentOnly(t *testing.T) {
 	}
 	if cfg.MacOSAgentTimeout().Seconds() != 30 {
 		t.Errorf("mac timeout = %v", cfg.MacOSAgentTimeout())
+	}
+}
+
+func TestPlatformAlbumDefaults(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("LIVEHUB_ALBUM_NAME", "FallbackAlbum")
+	t.Setenv("LIVEHUB_XHS_ALBUM_NAME", "小红书相簿")
+	t.Setenv("LIVEHUB_DOUYIN_ALBUM_NAME", "抖音相簿")
+
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Defaults.AlbumNameFor(model.PlatformXiaohongshu) != "小红书相簿" {
+		t.Errorf("xhs album = %q", cfg.Defaults.AlbumNameFor(model.PlatformXiaohongshu))
+	}
+	if cfg.Defaults.AlbumNameFor(model.PlatformDouyin) != "抖音相簿" {
+		t.Errorf("douyin album = %q", cfg.Defaults.AlbumNameFor(model.PlatformDouyin))
+	}
+	if cfg.Defaults.AlbumNameFor("other") != "FallbackAlbum" {
+		t.Errorf("fallback album = %q", cfg.Defaults.AlbumNameFor("other"))
+	}
+
+	fallback := DefaultsConfig{AlbumName: "FallbackAlbum"}
+	if fallback.AlbumNameFor(model.PlatformXiaohongshu) != "FallbackAlbum" {
+		t.Error("empty platform album should fall back to album_name")
 	}
 }
 

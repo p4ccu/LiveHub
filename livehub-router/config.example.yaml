@@ -40,4 +40,7 @@ macos_agent:
 
 defaults:
   album_name: "LiveHub"
+  # Optional per-platform defaults; leave empty to fall back to album_name.
+  xhs_album_name: "LiveHub 小红书"
+  douyin_album_name: "LiveHub 抖音"
   save_to_photos: true

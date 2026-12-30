@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/p4ccu/LiveHub/livehub-router/internal/model"
 )
 
 // Config is the root configuration document.
@@ -61,8 +63,35 @@ type MacOSAgentConfig struct {
 
 // DefaultsConfig holds per-request defaults.
 type DefaultsConfig struct {
-	AlbumName    string `yaml:"album_name"`
-	SaveToPhotos bool   `yaml:"save_to_photos"`
+	AlbumName       string `yaml:"album_name"`
+	XHSAlbumName    string `yaml:"xhs_album_name"`
+	DouyinAlbumName string `yaml:"douyin_album_name"`
+	SaveToPhotos    bool   `yaml:"save_to_photos"`
+}
+
+// AlbumNameFor returns the platform-specific default album, falling back to
+// the generic album_name (and then "LiveHub") when no platform value is set.
+func (d DefaultsConfig) AlbumNameFor(platform string) string {
+	var specific string
+	switch platform {
+	case model.PlatformXiaohongshu:
+		specific = d.XHSAlbumName
+	case model.PlatformDouyin:
+		specific = d.DouyinAlbumName
+	default:
+		return fallbackAlbumName(d.AlbumName)
+	}
+	if trimmed := strings.TrimSpace(specific); trimmed != "" {
+		return trimmed
+	}
+	return fallbackAlbumName(d.AlbumName)
+}
+
+func fallbackAlbumName(raw string) string {
+	if trimmed := strings.TrimSpace(raw); trimmed != "" {
+		return trimmed
+	}
+	return "LiveHub"
 }
 
 // Default returns a configuration that only needs secrets to be usable.
@@ -218,6 +247,8 @@ func applyEnv(c *Config) error {
 	setString(&c.MacOSAgent.Endpoint, "LIVEHUB_MACOS_ENDPOINT")
 	setString(&c.MacOSAgent.AuthToken, "LIVEHUB_MACOS_TOKEN")
 	setString(&c.Defaults.AlbumName, "LIVEHUB_ALBUM_NAME")
+	setString(&c.Defaults.XHSAlbumName, "LIVEHUB_XHS_ALBUM_NAME")
+	setString(&c.Defaults.DouyinAlbumName, "LIVEHUB_DOUYIN_ALBUM_NAME")
 
 	setInt(&c.Server.Port, "LIVEHUB_PORT")
 	setInt(&c.Server.ReadTimeoutSeconds, "LIVEHUB_READ_TIMEOUT")
