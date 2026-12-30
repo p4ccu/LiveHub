@@ -214,6 +214,7 @@ Authorization: Bearer <YOUR_SECRET_TOKEN>
   "task_id": "lh_20261126_9f8a7b",
   "platform": "xiaohongshu",
   "title": "作品标题",
+  "author": "作者昵称",
   "album_name": "LiveHub",
   "save_to_photos": true,
   "headers": {
@@ -240,6 +241,7 @@ Authorization: Bearer <YOUR_SECRET_TOKEN>
 ```
 
 * **字段说明**：
+* `author`: 可选。上游解析出的作者昵称；macOS 端写入图片 `IPTC By-line`（同时设置 `EXIF/TIFF Artist`，部分容器会自动归并）和视频 `QuickTime Artist`（Live Photo 同时写入静帧与动态视频），相册入库和本地保存都会带上。
 * `type`: 枚举值，仅允许 `"live_photo"` | `"image"` | `"video"`。
 * `headers`: 可选。部分 CDN 防盗链需要特定的 `Referer` 或 `User-Agent`，macOS 下载器需透传此字典。
 * `save_to_photos`: 为 `true` 时通过 PhotoKit 写入系统相册；为 `false` 时仅保存至本地配置目录。
@@ -551,6 +553,10 @@ launchctl load ~/Library/LaunchAgents/com.livehub.macos.plist
 > `PhotoKit` 权限属于 macOS 图形会话/TCC；通过 SSH 直接执行 `LiveHubMac` 可能无法正常弹窗授权，请用 `.app` + launchd 在已登录桌面会话中运行。VS Code 也可用 **Remote - SSH** 打开 `<MAC_USER>@<MAC_IP>` 后在 Mac 上直接执行命令。
 
 ### 第三步：配置 iOS 快捷指令 (Shortcuts)
+
+> **快捷指令模板**：[Livehub 媒体下载](https://www.icloud.com/shortcuts/49bac15604254a1399bdf4cf573efc11)
+>
+> 模板内不包含真实 Token、域名或内网地址，仅有注释中的示例占位地址；导入后请把「请填写Livehub接口地址」和「请填写Livehub服务通信密钥」替换为你自己的完整 dispatch URL 与 `ROUTER_TOKEN`（保留 `Bearer ` 前缀）。
 
 1. 新建快捷指令，命名为 **「保存到实况中枢」**，在详情中开启 **「在共享表单中显示」**（接收类型：URL、文本）。
 2. 添加操作 **「获取 URL 内容」**：

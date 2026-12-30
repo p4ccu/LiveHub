@@ -1,7 +1,7 @@
 # 测试执行报告
 
-- 时间：2026-12-31 00:07:13
-- 分支/提交：main @ 81d58d3
+- 时间：2026-12-31 00:46:59
+- 分支/提交：main @ f5de464
 
 | 层 | 命令 | 结果 | 耗时 | 备注 |
 |---|---|---|---|---|
@@ -9,7 +9,7 @@
 | L2 单元 | `test-backend.sh --unit / test-frontend.sh --unit` | 通过 | 1s |  |
 | L3 功能 | `test-backend.sh --functional / test-frontend.sh --functional` | 通过 | 1s |  |
 | L4 回归 | `test-backend.sh --regression / test-frontend.sh --regression` | 通过 | 1s |  |
-| L5 环境与联动 | `compose config -q / git check-ignore .env / .dockerignore` | 通过 | 0s |  |
+| L5 环境与联动 | `compose config -q / git check-ignore .env / .dockerignore` | 通过 | 1s |  |
 
 ## 汇总
 - 通过：5 ｜ 失败：0 ｜ 跳过：0
@@ -18,9 +18,11 @@
 ## 剩余风险
 - 无（五层均实际执行）
 
-## 401 与请求详情日志验证
-- 鉴权失败日志包含 reason、client_ip、请求路径、Content-Type/UA/Origin/Referer、Header 名称列表、Body 预览、Authorization 方案与 Token 长度/SHA-256 指纹前缀；不打印明文 Token
-- dispatch 日志记录收到的原始 Body（最多 2048 字节）、解析后的 raw_text / album_name / save_to_photos、解析出的平台与链接、媒体数量及分发结果
-- 新增 `TestAuthLogsSanitizedFailureDetailsWithoutRawTokens`、`TestAuthLogsMissingHeaderAndRawTokenRedaction`、`TestDispatchLogsRequestDetailsForInvalidJSON`
-- `go vet ./...` / `go test ./...` / `./scripts/run-tests.sh` 五层 5/5 均通过
-- 运行时验证：`docker compose up -d --build` 重建后，容器内无 Authorization 的 `POST /api/v1/dispatch` 返回 401，日志输出 `unauthorized request reason=missing_authorization_header` 及 `body`/`header_names`/token 指纹等字段。
+## 作者元数据功能验证
+- Go：`TestXHSAuthorAliases`、`TestDouyinNormalizedAuthorObject`、`TestDispatchSuccessUsesDefaults`、`TestTaskRequestJSONContract` 覆盖作者字段提取与透传；`./scripts/run-tests.sh` 五层 5/5 通过
+- Swift：`MediaMetadataWriterTests` 覆盖图片属性与写入后 IPTC By-line 读回；远端 Mac 执行 `swift test` 通过（15 tests / 6 suites）；`remote-macos-build.sh` 曾成功完成 Release 编译
+- 写入规则：图片设置 IPTC By-line（同时设置 TIFF Artist，部分 ImageIO 容器合并为 By-line）；视频写 QuickTime Artist；Live Photo 静帧与动态视频都写入；相册与本地保存路径一致
+
+## 快捷指令模板脱敏检查
+- 下载并解析 iCloud 模板（Livehub 媒体下载）内容：无真实 Token、Cookie、API Key、域名或内网地址；仅包含「请填写Livehub接口地址 / 服务通信密钥」提示与注释中的示例占位地址
+- 模板未包含真实密钥；已在 README「第三步：配置 iOS 快捷指令」加入链接和导入后替换说明
