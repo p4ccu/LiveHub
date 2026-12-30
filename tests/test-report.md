@@ -23,3 +23,7 @@
 - SwiftUI 控制台：窗口每次打开按屏幕 visibleFrame 居中；右侧新增服务日志列（最近 500 条，自动滚动、可清空）；服务/队列/任务/媒体事件写入 AppLogStore
 - 端口输入使用 `.number.grouping(.never)`，Web 页使用 `String(port)`，显示 `11007` 而非 `11,007`
 - 远端 Mac Release 构建成功（LiveHubMac 项目代码无警告）；Swift 测试 18 tests / 7 suites 通过；Web 管理页 JS `node --check` 通过；Go 五层测试 5/5 通过
+
+## 端口号无逗号修正（Vapor 状态卡）
+- SwiftUI `Text` 的本地化插值会对整数加千分组分隔符；状态卡 URL 改为 `Text(verbatim:)` + `String(config.port)`，同时修正并发/上限/日志计数等数字 Text 插值
+- 端口输入继续使用 `.number.grouping(.never)`；Web 管理页使用 `String(port)`；Release 编译成功，Swift 测试 18 tests / 7 suites 通过

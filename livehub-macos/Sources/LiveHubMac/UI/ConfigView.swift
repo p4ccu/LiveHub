@@ -78,7 +78,7 @@ struct ConfigView: View {
 
             HStack(spacing: 8) {
                 Circle().fill(statusColor).frame(width: 9, height: 9)
-                Text(service.state.title)
+                Text(verbatim: service.state.title)
                     .font(.callout.weight(.semibold))
                     .lineLimit(2)
             }
@@ -113,7 +113,7 @@ struct ConfigView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("内置 Vapor 服务").font(.callout.weight(.medium))
                     if let config = service.activeConfig {
-                        Text("http://\(config.hostname):\(config.port)")
+                        Text(verbatim: "http://\(config.hostname):\(String(config.port))")
                             .font(.system(.callout, design: .monospaced))
                             .foregroundStyle(.secondary)
                     } else {
@@ -179,7 +179,7 @@ struct ConfigView: View {
             }
             fieldRow("最大并发", hint: "FIFO 队列同时执行的任务数") {
                 Stepper(value: $model.draft.maxConcurrentTasks, in: 1...16) {
-                    Text("\(model.draft.maxConcurrentTasks) 个")
+                    Text(verbatim: "\(model.draft.maxConcurrentTasks) 个")
                         .monospacedDigit()
                         .frame(width: 72, alignment: .trailing)
                 }
@@ -195,7 +195,7 @@ struct ConfigView: View {
             }
             fieldRow("单文件上限", hint: "超过此大小的下载会被拒绝并清理") {
                 Stepper(value: $model.draft.maxDownloadMB, in: 16...8192, step: 16) {
-                    Text("\(model.draft.maxDownloadMB) MB")
+                    Text(verbatim: "\(model.draft.maxDownloadMB) MB")
                         .monospacedDigit()
                         .frame(width: 90, alignment: .trailing)
                 }
@@ -210,7 +210,7 @@ struct ConfigView: View {
                 Label("服务日志", systemImage: "list.bullet.rectangle")
                     .font(.headline)
                 Spacer()
-                Text("\(logStore.entries.count)")
+                Text(verbatim: "\(logStore.entries.count)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                 Button { logStore.clear() } label: {
@@ -262,7 +262,7 @@ struct ConfigView: View {
                 .frame(width: 6, height: 6)
                 .padding(.top, 4)
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.message)
+                Text(verbatim: entry.message)
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
