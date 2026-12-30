@@ -23,3 +23,4 @@
 - dispatch 日志记录收到的原始 Body（最多 2048 字节）、解析后的 raw_text / album_name / save_to_photos、解析出的平台与链接、媒体数量及分发结果
 - 新增 `TestAuthLogsSanitizedFailureDetailsWithoutRawTokens`、`TestAuthLogsMissingHeaderAndRawTokenRedaction`、`TestDispatchLogsRequestDetailsForInvalidJSON`
 - `go vet ./...` / `go test ./...` / `./scripts/run-tests.sh` 五层 5/5 均通过
+- 运行时验证：`docker compose up -d --build` 重建后，容器内无 Authorization 的 `POST /api/v1/dispatch` 返回 401，日志输出 `unauthorized request reason=missing_authorization_header` 及 `body`/`header_names`/token 指纹等字段。
