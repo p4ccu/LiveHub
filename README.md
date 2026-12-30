@@ -131,7 +131,7 @@ LiveHub/
 │       └── com.livehub.macos.plist  # macOS 开机自启守护进程配置
 ├── Dockerfile                   # 根构建上下文：Go Router 多阶段镜像
 ├── docker-compose.yml           # 仅编排 Router，复用已部署的上游服务
-├── nginx.yaml                   # <DOMAIN> 现有 Nginx 部署参考（已加入 /livehub/）
+├── nginx.yaml                   # 本地 Nginx 部署参考（已 gitignore，不入库）
 ├── nginx-livehub.conf           # 可直接 include 的 LiveHub 反代片段
 ├── .env.example                 # 镜像发布 + 部署变量模板（真实值写入 .env）
 ├── build-and-push.sh            # 版本 patch+1、双标签、push 成功才回写 .env
@@ -368,7 +368,7 @@ macOS 端的保存目录由 `LIVEHUB_SAVE_DIR`（默认 `~/Downloads/LiveHub`）
 - 健康检查：`GET /healthz`，Dockerfile 与 Compose 均为 `30s/5s/3`，`start_period=15s`。
 - 反向代理：`/livehub/` -> `http://<NAS_IP>:10099/`，片段见 `nginx-livehub.conf`。
 
-**Nginx 路由**：`nginx.yaml` 已加入 `/livehub/` 反代到 `<NAS_IP>:10099`；独立片段见 `nginx-livehub.conf`。注意如果粘贴进 Compose 的 `configs.nginx_site.content`，`$` 要写成 `$$`（片段文件里是纯 Nginx 语法）。
+**Nginx 路由**：本地 `nginx.yaml` 已加入 `.gitignore`（不入库），请按需把 `/livehub/` 反代到 `<NAS_IP>:10099`；仓库提供独立片段 `nginx-livehub.conf`。注意如果粘贴进 Compose 的 `configs.nginx_site.content`，`$` 要写成 `$$`（片段文件里是纯 Nginx 语法）。
 
 上线 Nginx 改动时，在 `<DOMAIN>` 主机更新 nginx Compose 项目（`configs.nginx_site`）并重新 `docker compose up -d`，然后验证：
 

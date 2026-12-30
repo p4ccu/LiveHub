@@ -41,6 +41,9 @@ livehub-router/config.local.yaml
 livehub-router/bin/
 livehub-router/*.out
 
+# Local deployment config (never commit)
+nginx.yaml
+
 # Credentials / private material (never commit)
 *.pem
 *.key
