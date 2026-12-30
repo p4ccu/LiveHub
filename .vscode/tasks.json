@@ -32,6 +32,35 @@
       "windows": { "command": ".\\build-and-push.bat", "args": ["--dry-run"] },
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "macos-test",
+      "detail": "在 macOS 上运行 livehub-macos Swift 单元测试",
+      "type": "shell",
+      "command": "./scripts/test.sh",
+      "options": { "cwd": "${workspaceFolder}/livehub-macos" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "macos-package",
+      "detail": "在 macOS 上构建 LiveHubMac.app 并生成 zip 发布包",
+      "type": "shell",
+      "command": "./scripts/package-release.sh",
+      "args": ["release"],
+      "options": { "cwd": "${workspaceFolder}/livehub-macos" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "macos-package-dmg",
+      "detail": "在 macOS 上构建 LiveHubMac.app 并生成 zip + dmg",
+      "type": "shell",
+      "command": "./scripts/package-release.sh",
+      "args": ["release", "--dmg"],
+      "options": { "cwd": "${workspaceFolder}/livehub-macos" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
     }
   ]
 }

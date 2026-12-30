@@ -15,6 +15,16 @@
       "label": "$(beaker) Dry Run",
       "task": "build-dry-run",
       "tooltip": "只打印将执行的 docker 命令"
+    },
+    {
+      "label": "$(package) macOS Package",
+      "task": "macos-package",
+      "tooltip": "在 macOS 上编译并打包 LiveHubMac.app + zip"
+    },
+    {
+      "label": "$(beaker) macOS Tests",
+      "task": "macos-test",
+      "tooltip": "在 macOS 上运行 livehub-macos Swift 单元测试"
     }
   ]
 }

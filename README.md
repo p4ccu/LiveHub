@@ -126,6 +126,8 @@ LiveHub/
 │   │   └── Routes.swift         # API 路由注册
 │   ├── Resources/Info.plist     # PhotoKit 权限描述（打包 .app 时使用）
 │   ├── scripts/package-app.sh   # 生成可获照片权限的 LiveHubMac.app
+│   ├── scripts/package-release.sh # .app + zip（可选 dmg）发布打包
+│   ├── scripts/test.sh          # Swift Testing（自动适配 CLT/Xcode）
 │   ├── scripts/render-launchd.sh # 从 .env 渲染带真实 Token 的 launchd plist
 │   └── launchd/
 │       └── com.livehub.macos.plist  # macOS 开机自启守护进程配置
@@ -137,8 +139,9 @@ LiveHub/
 ├── build-and-push.sh            # 版本 patch+1、双标签、push 成功才回写 .env
 ├── build-and-push.bat           # Windows 等价实现
 ├── build-and-push.ps1           # PowerShell 等价实现
-├── .vscode/tasks.json           # build-push / build-only / build-dry-run
-├── .vscode/settings.json        # Task Buttons 按钮
+├── .vscode/tasks.json           # build-push / build-only / macos-test / macos-package
+├── .vscode/settings.json        # Task Buttons 按钮（需安装 Task Buttons 扩展）
+├── .vscode/extensions.json      # 推荐安装 Task Buttons 扩展
 ├── .githooks/pre-commit         # Dockerfile/hadolint 提交门禁（make hooks 启用）
 ├── scripts/run-router-local.sh  # 用 .env 在宿主机直接跑 Router
 ├── scripts/remote-macos-build.sh # SSH 同步 livehub-macos 到 Mac 并远程编译
@@ -392,9 +395,16 @@ curl https://<DOMAIN>/livehub/healthz
 cd livehub-macos
 ./scripts/package-app.sh release
 # 输出：.build/LiveHubMac.app
+
+# 生成 zip 发布包（或 --dmg 同时生成 dmg）
+./scripts/package-release.sh release
+./scripts/package-release.sh release --dmg
+# 输出：.build/dist/LiveHubMac-<版本>.zip / .dmg
+# 也可用 make macos-package / make macos-package-dmg
 ```
 
 > 仅 `swift build -c release` 得到的裸二进制没有 Info.plist，macOS 无法向用户展示照片权限说明，PhotoKit 入库会被拒绝。开发调试也必须通过 `.app` 或已嵌入 Info.plist 的可执行文件运行。
+> `package-release.sh` 当前使用 ad-hoc 签名，适合本机/内部分发；公开分发需用 Developer ID Application 签名并 notarize（证书和凭据不要提交到仓库）。
 
 2. 配置环境变量并启动（前台调试）：
 
@@ -553,9 +563,10 @@ cp .env.example .env
 ```
 
 - Windows 使用 `build-and-push.bat`；PowerShell 使用 `build-and-push.ps1`。
-- VS Code 的 Task Buttons 提供 **Build & Push / Build Only / Dry Run** 三个按钮（`.vscode/settings.json`）。
+- VS Code 的 Task Buttons 提供 **Build & Push / Build Only / Dry Run / macOS Package / macOS Tests** 按钮（`.vscode/settings.json`）；需在扩展市场安装 **Task Buttons** 扩展（设置键 `VsCodeTaskButtons.*`）并重载窗口，未安装时可用 `Terminal -> Run Task` 运行同名任务。
 - 只有两个标签都 push 成功后才回写 `.env` 的 `VERSION`；`--dry-run` / `--no-push` 永不回写。
 - 多架构：`PLATFORM=linux/amd64,linux/arm64` 时脚本自动使用 `docker buildx build --push`（需 buildx + QEMU/binfmt）。
+- Docker 提速：构建脚本强制 `DOCKER_BUILDKIT=1`，Dockerfile 使用 Go module/build cache mount 与依赖优先 COPY；`.dockerignore` 排除 `livehub-macos/`、测试文件和本地配置，改测试不会击穿镜像层缓存。首次构建仍需拉取基础镜像和 Go 依赖，后续增量构建明显更快；如网络访问官方 GOPROXY 慢，可对 Dockerfile 传入 `--build-arg GOPROXY=https://goproxy.cn,direct`（或在 CI 中设置）。
 
 ## 🧪 本地开发与验证
 
@@ -570,10 +581,13 @@ LIVEHUB_PORT=18080 ./scripts/run-router-local.sh   # 与已在跑的 Compose 并
 # macOS（需在 Mac 上执行，或通过 SSH 远程）
 make macos-build           # swift build -c release
 make macos-app             # 生成 .build/LiveHubMac.app
+make macos-package         # 生成 .app + zip 到 .build/dist/
+make macos-package-dmg     # 生成 .app + zip + dmg
 MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> make macos-remote-build
 
 # macOS Swift 单元测试（Swift Testing；不依赖 PhotoKit）
-cd livehub-macos && swift test
+make macos-test            # 等价 ./livehub-macos/scripts/test.sh，自动适配 CLT/Xcode
+# 也可手动：cd livehub-macos && swift test
 # 仅安装 Command Line Tools（无 Xcode/XCTest）时需显式提供 Testing.framework：
 FRAMEWORKS=/Library/Developer/CommandLineTools/Library/Developer/Frameworks
 swift test -Xswiftc -F -Xswiftc "$FRAMEWORKS" -Xlinker -F -Xlinker "$FRAMEWORKS"
