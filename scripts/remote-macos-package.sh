@@ -7,7 +7,7 @@
 #
 # 用法:
 #   ./scripts/remote-macos-package.sh [--dmg] [--no-fetch]
-# 默认构建 zip + dmg，并把 .build/dist 产物拉回本地 dist/macos/。
+# 默认构建 zip + dmg，并把远端 dist/ 产物拉回本地 dist/macos/。
 # =====================================================================
 set -euo pipefail
 
@@ -77,10 +77,10 @@ case "$DIR" in
 esac
 cd "$DIR"
 ./scripts/package-release.sh "$@"
-printf '[remote-package] 远端产物目录: %s/.build/dist\n' "$DIR"
+printf '[remote-package] 远端产物目录: %s/dist\n' "$DIR"
 REMOTE
 
-REMOTE_DIST="$MACOS_REMOTE_DIR/.build/dist"
+REMOTE_DIST="$MACOS_REMOTE_DIR/dist"
 if [ "$FETCH" -eq 1 ]; then
     FETCH_DIR="${LIVEHUB_REMOTE_DIST:-$ROOT/dist/macos}"
     mkdir -p "$FETCH_DIR"
@@ -90,4 +90,4 @@ if [ "$FETCH" -eq 1 ]; then
     ls -lh "$FETCH_DIR"
 fi
 
-log "完成。远端目录：~/$MACOS_REMOTE_DIR/.build/dist"
+log "完成。远端目录：~/$MACOS_REMOTE_DIR/dist"

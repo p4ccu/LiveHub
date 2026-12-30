@@ -407,7 +407,7 @@ cd livehub-macos
 # 生成 zip 发布包（或 --dmg 同时生成 dmg）
 ./scripts/package-release.sh release
 ./scripts/package-release.sh release --dmg
-# 输出：.build/dist/LiveHubMac-<版本>.zip / .dmg
+# 输出：dist/LiveHubMac-<版本>.zip / .dmg
 # 也可用 make macos-package / make macos-package-dmg
 ```
 
@@ -534,7 +534,7 @@ MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> ./scripts/remote-macos-build.sh
 # 可选：--zip-only 只生成 zip；--no-fetch 不拉回本地
 ```
 
-- 远端产物位置：`~/Tools/livehub-macos/.build/dist/LiveHubMac-<版本>.zip` / `.dmg`（默认远端目录 `~/Tools/livehub-macos`）
+- 远端产物位置：`~/Tools/livehub-macos/dist/LiveHubMac-<版本>.zip` / `.dmg`（默认远端目录 `~/Tools/livehub-macos`）
 - 本地拉回位置：`dist/macos/`（已 gitignore）
 - 本地文件 `.vscode/remote-macos.env` 包含主机/用户名，已加入 `.gitignore`，不要提交真实值
 
@@ -627,7 +627,7 @@ LIVEHUB_PORT=18080 ./scripts/run-router-local.sh   # 与已在跑的 Compose 并
 # macOS（需在 Mac 上执行，或通过 SSH 远程）
 make macos-build           # swift build -c release
 make macos-app             # 生成 .build/LiveHubMac.app
-make macos-package         # 生成 .app + zip 到 .build/dist/
+make macos-package         # 生成 .app + zip 到 dist/
 make macos-package-dmg     # 生成 .app + zip + dmg
 MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> make macos-remote-build
 

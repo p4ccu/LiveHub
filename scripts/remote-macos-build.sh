@@ -81,7 +81,7 @@ REMOTE_PARENT="$(dirname "$REMOTE_DIR")"
 log "同步 ${ROOT}/livehub-macos -> ${TARGET}:${REMOTE_DIR}"
 (
     cd "$ROOT"
-    tar --exclude='livehub-macos/.build' --exclude='livehub-macos/.swiftpm' -czf - livehub-macos
+    tar --exclude='livehub-macos/.build' --exclude='livehub-macos/.swiftpm' --exclude='livehub-macos/dist' -czf - livehub-macos
 ) | ssh "${SSH_OPTS[@]}" "$TARGET" "mkdir -p $(printf '%q' "$REMOTE_PARENT") && tar -xzf - -C $(printf '%q' "$REMOTE_PARENT")"
 
 if [ "$MODE" = "sync" ]; then

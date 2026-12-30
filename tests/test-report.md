@@ -32,3 +32,9 @@
 - 使用 Sendable box 包装 `AVAssetExportSession`，消除 Swift 并发捕获警告
 - 远端 Mac Release 构建：LiveMaker 0 warning；Swift 测试 15 tests / 6 suites 通过
 - 剩余提示仅为 Command Line Tools 链接路径与 Testing.framework 版本环境提示，以及打包时 Apple 的 hdiutil 弃用提示，不属于项目代码警告
+
+## macOS 发布产物目录调整
+- `package-release.sh` 输出目录由 `.build/dist` 改为项目根目录 `dist/`（非隐藏目录）
+- `remote-macos-package.sh` 拉取远端 `dist/LiveHubMac-*`；`remote-macos-build.sh` 同步时排除 `livehub-macos/dist`
+- 远端验证 `./scripts/remote-macos-package.sh --zip-only --no-fetch` 成功：产物位于 `~/Tools/livehub-macos/dist/LiveHubMac-1.0.0.zip`
+- `.gitignore` 的 `dist/` 规则已覆盖 `livehub-macos/dist/`，不会入库；旧远端 `.build/dist` 未删除

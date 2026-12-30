@@ -7,8 +7,8 @@
 #
 # 产物:
 #   .build/LiveHubMac.app
-#   .build/dist/LiveHubMac-<版本>.zip
-#   .build/dist/LiveHubMac-<版本>.dmg   （加 --dmg 时）
+#   dist/LiveHubMac-<版本>.zip
+#   dist/LiveHubMac-<版本>.dmg   （加 --dmg 时）
 #
 # 说明: 当前使用 ad-hoc 签名，仅适合本机/内部分发；公开分发需 Developer ID
 # 签名并 notarize（证书和 Apple ID 凭据不要提交到仓库）。
@@ -56,7 +56,7 @@ fi
 VERSION="${VERSION:-1.0.0}"
 SAFE_VERSION="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9._-' '_')"
 
-OUT_DIR="$ROOT/.build/dist"
+OUT_DIR="$ROOT/dist"
 mkdir -p "$OUT_DIR"
 
 ZIP="$OUT_DIR/LiveHubMac-${SAFE_VERSION}.zip"
