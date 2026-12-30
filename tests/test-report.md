@@ -1,7 +1,7 @@
 # 测试执行报告
 
-- 时间：2026-12-30 21:41:50
-- 分支/提交：main @ 83aeb30
+- 时间：2026-12-30 22:09:20
+- 分支/提交：main @ 0d27189
 
 | 层 | 命令 | 结果 | 耗时 | 备注 |
 |---|---|---|---|---|
@@ -21,9 +21,9 @@
 ## Swift 单元测试（macOS 真机）
 - 环境：macOS arm64 真机（SSH），Swift 6.4.2 Command Line Tools
 - 命令：`cd ~/Tools/livehub-macos && ./scripts/test.sh`（内部自动适配 CLT 的 Testing.framework 路径）
-- 结果：`10 tests in 4 suites passed`
-- 覆盖：TaskRequest JSON 契约/校验、BearerAuthMiddleware、FileNaming 清洗与实况成对命名、TaskQueue FIFO/并发上限/提交竞态、TaskRegistry 500 条硬上限
-- 说明：`package-app.sh release` 编译成功；LiveMaker 音频/偶数尺寸、Downloader 限额/临时文件、PhotoSaver 相册标识为代码级修复，仍需真机任务验证
+- 结果：`12 tests in 5 suites passed`
+- 覆盖：TaskRequest JSON 契约/校验、BearerAuthMiddleware、FileNaming 清洗与实况成对命名、TaskQueue FIFO/并发/提交竞态、TaskRegistry 500 条上限、ConfigurationStore 文件优先级与 0600 权限
+- 说明：`package-app.sh release` 编译成功（含 SwiftUI 控制台/Liquid Glass 条件编译）；LiveMaker/Downloader/PhotoSaver 仍需真机任务验证
 
 ## 额外 Go 验证
 - `gofmt -l .`：无输出
@@ -32,8 +32,7 @@
 - `CGO_ENABLED=1 go test -race ./...`：通过
 
 ## Docker 增量与 macOS 打包验证
-- Docker 热缓存构建：`docker build --build-arg APP_VERSION=1.0.0 -t livehub-router:speed-test .` 成功，`elapsed=7s`（Go module/build cache mount + 测试文件已从构建上下文排除）
-- `dockerfile-check.sh` / `run-hadolint.sh`：通过（MANUAL 项已人工核验）
-- `build-and-push.sh --dry-run`：退出码 0，`.env` sha256 前后一致
-- macOS：`./scripts/test.sh` 10 tests / 4 suites 通过；`./scripts/package-release.sh release --dmg` 成功生成 `LiveHubMac-1.0.0.zip`（9.0M）和 `.dmg`（10M）
-- VSCode：`.vscode/tasks.json`、`.vscode/settings.json` JSON 校验通过，已添加 `macos-test` / `macos-package` / `macos-package-dmg` 任务与按钮
+- Docker 热缓存构建 `elapsed=7s`；`dockerfile-check.sh` / `run-hadolint.sh` 通过；`--dry-run` 不改 `.env`
+- macOS：`./scripts/test.sh` 12 tests / 5 suites 通过；`package-release.sh release --dmg` 生成 zip + dmg
+- 远程打包：`remote-macos-package.sh` 在 Mac 生成 `.build/dist` 产物并成功 scp 拉回本地 `dist/macos/`（主机配置在 gitignored `.vscode/remote-macos.env`）
+- VSCode：任务/按钮 JSON 校验通过；新增 `macos-test`、`macos-package`、`macos-package-dmg`、`macos-remote-package`
