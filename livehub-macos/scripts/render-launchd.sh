@@ -22,10 +22,11 @@ set +a
 : "${MACOS_TOKEN:?MACOS_TOKEN is required in $ENV_FILE}"
 
 APP_PATH="${LIVEHUB_APP_PATH:-/Applications/LiveHubMac.app}"
-SAVE_DIR="${LIVEHUB_SAVE_DIR:-$HOME/Downloads/LiveHub}"
+SAVE_DIR="${LIVEHUB_SAVE_DIR:-$HOME/Library/Application Support/LiveHub/downloads}"
+LOG_DIR="${LIVEHUB_LOG_DIR:-$HOME/Library/Logs/LiveHub}"
 OUT_DIR="$ROOT/.build"
 OUT="$OUT_DIR/com.livehub.macos.plist"
-mkdir -p "$OUT_DIR"
+mkdir -p "$OUT_DIR" "$LOG_DIR"
 
 cat > "$OUT" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -58,9 +59,9 @@ cat > "$OUT" <<PLIST
     <key>ProcessType</key>
     <string>Interactive</string>
     <key>StandardOutPath</key>
-    <string>/tmp/livehub-macos.log</string>
+    <string>${LOG_DIR}/livehub-macos.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/livehub-macos.err.log</string>
+    <string>${LOG_DIR}/livehub-macos.err.log</string>
 </dict>
 </plist>
 PLIST

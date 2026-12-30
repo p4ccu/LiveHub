@@ -27,7 +27,19 @@
 | TP-020 | REQ-FUNC | 功能 | 公共 HTTP 契约（鉴权/状态码/任务交接） | 200/401/400 与下游任务字段正确 | `livehub-router/internal/handler/functional_test.go` | 已覆盖 |
 | TP-021 | REQ-LIVE | 联动 | 真实 XHS/dtk 上游解析（opt-in） | 均返回可下载媒体，URL 为 https | `livehub-router/internal/parser/live_integration_test.go`（`-tags=integration`） | 已手动执行 |
 | TP-022 | REQ-ENV | 环境 | `.env` 被 git/docker 忽略，Compose 无 `:latest`，镜像非 root | 校验命令全部通过 | `tests/test-report.md` L1/L5 | 已覆盖 |
-| TP-023 | REQ-SWIFT | 安全 | 任务头/文件名/相册名不允许路径穿越或头注入 | 非法值被拒绝或清洗 | `livehub-macos/Sources/LiveHubMac/Models/TaskModels.swift` / `Utilities/FileNaming.swift`（需 macOS 编译验证） | 待 macOS 验证 |
+| TP-023 | REQ-SWIFT | 安全 | 任务头/文件名/相册名不允许路径穿越或头注入 | 非法值被拒绝或清洗 | `livehub-macos/Tests/LiveHubMacTests/TaskRequestTests.swift` / `FileNamingTests.swift` | 已覆盖 |
+| TP-024 | REQ-TZ | 环境 | Alpine 无 tzdata 镜像中 `ENV TZ=Asia/Shanghai` 生效 | 嵌入 `time/tzdata`，编译通过 | `livehub-router/cmd/server/main.go` + 镜像构建 | 已覆盖（编译验证） |
+| TP-025 | BUG-XHS-HTTP | 回归 | XHS 旧版 `picUrlArray` 返回 `http://` CDN 链接 | 自动升级为 `https://` | `livehub-router/internal/parser/xhs_test.go` | 已覆盖 |
+| TP-026 | BUG-DOUYIN-VIDEO | 回归 | 抖音图集/实况携带 `media.video` / `media.streams` / payload 视频字段 | 只输出图片/实况，不附加多余视频 | `livehub-router/internal/parser/douyin_test.go` | 已覆盖 |
+| TP-027 | BUG-SHARE-LINK | 边界 | URL 紧贴中文/`【标题】`/Emoji；多 URL 分享文本 | 不吞入非 URL 字符；优先匹配首个被支持的平台链接 | `livehub-router/internal/parser/detect_test.go` / `handler_test.go` | 已覆盖 |
+| TP-028 | REQ-CONFIG-TIMEOUT | 边界 | 超时环境变量覆盖；`douyin_wait_seconds > timeout_seconds` | 覆盖生效；校验拒绝非法组合 | `livehub-router/internal/config/config_test.go` | 已覆盖 |
+| TP-029 | BUG-DTK-WAIT | 回归 | `wait=0` 显式生效；轮询 `canceled/cancelled/timeout/expired` | 发送 `wait=0`；终态立即失败不空轮询 | `livehub-router/internal/parser/douyin_test.go` | 已覆盖 |
+| TP-030 | REQ-SEC | 安全 | Gin 不信任代理头 | `SetTrustedProxies(nil)` 已调用 | `livehub-router/internal/handler/handler.go` | 已覆盖（代码检查） |
+| TP-031 | REQ-SWIFT-CONTRACT | 联动 | Swift `TaskRequest` 解码/默认值/校验与 Go JSON 契约一致 | 合法 JSON 解码正确；非法任务/URL/头被拒绝 | `livehub-macos/Tests/LiveHubMacTests/TaskRequestTests.swift` | 已覆盖（macOS `swift test`） |
+| TP-032 | REQ-SWIFT-AUTH | 安全 | BearerAuthMiddleware 缺失/错误/正确 Token | 401 / 401 / 200 | `livehub-macos/Tests/LiveHubMacTests/BearerAuthMiddlewareTests.swift` | 已覆盖（macOS `swift test`） |
+| TP-033 | REQ-SWIFT-NAMING | 边界 | 文件名清洗与实况成对命名去重 | 非法字符被替换；图片/视频共享同一无冲突 baseName | `livehub-macos/Tests/LiveHubMacTests/FileNamingTests.swift` | 已覆盖（macOS `swift test`） |
+| TP-034 | BUG-SWIFT-QUEUE | 回归 | 提交后立即查询不 404；FIFO 并发上限；注册表 500 条硬上限 | 状态立即存在；最大并发=2；淘汰最旧记录 | `livehub-macos/Tests/LiveHubMacTests/TaskQueueTests.swift` | 已覆盖（macOS `swift test`） |
+| TP-035 | REQ-SWIFT-ROBUST | 功能 | 优雅关闭、LiveMaker 偶数尺寸/音频参数、Downloader 清理/限额、PhotoSaver 相册标识 | 编译通过，任务链路逻辑正确 | `livehub-macos/Sources/LiveHubMac/**`（需 macOS 编译/真机任务验证） | 已编译验证，待真机任务验证 |
 
 ## 覆盖维度自检
 - [x] 正向路径

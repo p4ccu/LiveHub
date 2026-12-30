@@ -1,6 +1,12 @@
 import Foundation
 import Photos
 
+/// Carries the newly created album identifier out of the synchronous
+/// performChanges block without relying on an immediate title re-fetch.
+private final class PhotoAlbumIdentifierBox: @unchecked Sendable {
+    var value: String?
+}
+
 /// Writes downloaded media into the system Photos library through PhotoKit.
 /// An actor so concurrent tasks cannot race album creation or authorization.
 actor PhotoSaver {
@@ -88,18 +94,21 @@ actor PhotoSaver {
             return existing.localIdentifier
         }
 
+        let box = PhotoAlbumIdentifierBox()
         do {
             try await PHPhotoLibrary.shared().performChanges {
-                _ = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+                let request = PHAssetCollectionChangeRequest
+                    .creationRequestForAssetCollection(withTitle: title)
+                box.value = request.placeholderForCreatedAssetCollection.localIdentifier
             }
         } catch {
             throw LiveHubError.photoLibraryFailure("创建相册失败: \(error.localizedDescription)")
         }
 
-        guard let album = fetchAlbum(named: title) else {
-            throw LiveHubError.photoLibraryFailure("无法读取新建相册 \(title)")
+        guard let identifier = box.value, !identifier.isEmpty else {
+            throw LiveHubError.photoLibraryFailure("无法获取新建相册 \(title) 的标识")
         }
-        return album.localIdentifier
+        return identifier
     }
 
     private func fetchAlbum(named title: String) -> PHAssetCollection? {

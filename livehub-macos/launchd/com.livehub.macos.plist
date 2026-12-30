@@ -21,7 +21,7 @@
         <key>LIVEHUB_AUTH_TOKEN</key>
         <string>CHANGE_ME_MACOS_TOKEN</string>
         <key>LIVEHUB_SAVE_DIR</key>
-        <string>/Users/CHANGE_ME/Downloads/LiveHub</string>
+        <string>/Users/CHANGE_ME/Library/Application Support/LiveHub/downloads</string>
         <key>LIVEHUB_MAX_CONCURRENCY</key>
         <string>2</string>
     </dict>
@@ -33,8 +33,8 @@
     <key>ProcessType</key>
     <string>Interactive</string>
     <key>StandardOutPath</key>
-    <string>/tmp/livehub-macos.log</string>
+    <string>/Users/CHANGE_ME/Library/Logs/LiveHub/livehub-macos.log</string>
     <key>StandardErrorPath</key>
-    <string>/tmp/livehub-macos.err.log</string>
+    <string>/Users/CHANGE_ME/Library/Logs/LiveHub/livehub-macos.err.log</string>
 </dict>
 </plist>

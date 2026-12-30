@@ -210,9 +210,10 @@ struct LiveMaker: Sendable {
         }
 
         // Passthrough is unreliable on macOS. Decode to BGRA and re-encode
-        // H.264, which is what Photos accepts for a paired video.
-        let pixelWidth = Int(videoTrack.naturalSize.width.rounded())
-        let pixelHeight = Int(videoTrack.naturalSize.height.rounded())
+        // H.264, which is what Photos accepts for a paired video. H.264 requires
+        // even dimensions (at least 2 pixels) or encoding fails.
+        let pixelWidth = Self.evenDimension(videoTrack.naturalSize.width)
+        let pixelHeight = Self.evenDimension(videoTrack.naturalSize.height)
         guard pixelWidth > 0, pixelHeight > 0 else {
             throw LiveHubError.videoProcessing("视频尺寸异常: \(videoTrack.naturalSize)")
         }
@@ -248,8 +249,14 @@ struct LiveMaker: Sendable {
         // Preserve the source audio track when present (XHS web Live Photo
         // motion is usually silent, so this is often skipped).
         if let audioTrack = asset.tracks(withMediaType: .audio).first {
+            // The reader and writer MUST agree on sample rate and channel count.
+            // Douyin Live Photo audio is usually 48 kHz stereo; explicitly
+            // downmixing to the same 44.1 kHz stereo format on both sides avoids
+            // AAC writer failures caused by mismatched PCM buffers.
             let audioOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: [
                 AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: 44100.0,
+                AVNumberOfChannelsKey: 2,
                 AVLinearPCMBitDepthKey: 16,
                 AVLinearPCMIsFloatKey: false,
                 AVLinearPCMIsBigEndianKey: false,
@@ -258,7 +265,7 @@ struct LiveMaker: Sendable {
             let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: 44100.0,
-                AVNumberOfChannelsKey: 1,
+                AVNumberOfChannelsKey: 2,
                 AVEncoderBitRateKey: 128_000
             ])
             audioInput.expectsMediaDataInRealTime = false
@@ -377,6 +384,11 @@ struct LiveMaker: Sendable {
         guard !written.tracks(withMediaType: .metadata).isEmpty else {
             throw LiveHubError.videoProcessing("重写后的 MOV 没有 still-image-time 元数据轨")
         }
+    }
+
+    private static func evenDimension(_ value: CGFloat) -> Int {
+        let rounded = max(2, Int(value.rounded()))
+        return rounded % 2 == 0 ? rounded : rounded - 1
     }
 
     private static func makeStillImageTimeInput() throws -> AVAssetWriterInput {

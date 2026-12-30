@@ -1,54 +1,93 @@
 import Foundation
 
-/// Serializes tasks per slot so multiple large downloads cannot exhaust the
-/// network or hammer PhotoKit, while still allowing parallel processing.
+/// FIFO queue with a strict upper bound on concurrently executing tasks.
+/// It replaces the previous per-taskID hash-slot scheme, which could serialize
+/// unrelated tasks that happened to collide in the same slot.
 actor TaskQueue {
-    private let processor: TaskProcessor
+    private let processor: any TaskProcessing
     private let registry: TaskRegistry
-    private var tails: [Task<Void, Never>?]
+    private let maxConcurrency: Int
+    private var pending: [ValidatedTask] = []
+    private var runningCount = 0
+    private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
-    init(processor: TaskProcessor, registry: TaskRegistry, maxConcurrency: Int) {
+    init(processor: any TaskProcessing, registry: TaskRegistry, maxConcurrency: Int) {
         self.processor = processor
         self.registry = registry
-        self.tails = Array(repeating: nil, count: max(1, maxConcurrency))
+        self.maxConcurrency = max(1, maxConcurrency)
     }
 
-    func submit(_ task: ValidatedTask) {
-        let slot = Self.slot(for: task.taskID, modulo: tails.count)
-        let previous = tails[slot]
+    func submit(_ task: ValidatedTask) async {
+        await registry.markQueued(task.taskID)
+        pending.append(task)
+        drain()
+    }
 
-        // Assign the tail synchronously so concurrent submissions stay ordered
-        // per slot. The detached task registers its queued state immediately and
-        // then waits for the previous task in this slot.
-        tails[slot] = Task.detached(priority: .utility) {
-            [processor = self.processor, registry = self.registry] in
-            await registry.markQueued(task.taskID)
-            if let previous {
-                _ = await previous.value
-            }
-            await registry.markRunning(task.taskID)
-            do {
-                try await processor.process(task)
-                await registry.markSucceeded(task.taskID)
-            } catch {
-                await registry.markFailed(task.taskID, message: error.localizedDescription)
+    private func drain() {
+        while runningCount < maxConcurrency, !pending.isEmpty {
+            let task = pending.removeFirst()
+            runningCount += 1
+            let processor = self.processor
+            let registry = self.registry
+            Task.detached(priority: .utility) { [weak self] in
+                await registry.markRunning(task.taskID)
+                do {
+                    try await processor.process(task)
+                    await registry.markSucceeded(task.taskID)
+                } catch {
+                    await registry.markFailed(task.taskID, message: error.localizedDescription)
+                }
+                await self?.workerFinished()
             }
         }
     }
 
-    /// Waits for all currently queued work (useful for graceful shutdown/tests).
+    private func workerFinished() {
+        runningCount = max(0, runningCount - 1)
+        drain()
+        resumeWaitersIfIdle()
+    }
+
+    private func resumeWaitersIfIdle() {
+        guard pending.isEmpty, runningCount == 0 else {
+            return
+        }
+        let continuations = Array(waiters.values)
+        waiters.removeAll()
+        for continuation in continuations {
+            continuation.resume()
+        }
+    }
+
+    /// Waits for all queued and running work to finish.
     func waitUntilIdle() async {
-        for tail in tails {
-            await tail?.value
+        if pending.isEmpty, runningCount == 0 {
+            return
+        }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            waiters[UUID()] = continuation
         }
     }
 
-    private static func slot(for taskID: String, modulo: Int) -> Int {
-        var hash: UInt64 = 1_469_598_103_934_665_603
-        for byte in taskID.utf8 {
-            hash ^= UInt64(byte)
-            hash = hash &* 1_099_511_628_211
+    /// Waits for idle work, resuming after timeout so shutdown cannot hang forever.
+    func waitUntilIdle(timeout: TimeInterval) async {
+        if pending.isEmpty, runningCount == 0 {
+            return
         }
-        return Int(hash % UInt64(modulo))
+        let waiterID = UUID()
+        let timeoutTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0, timeout) * 1_000_000_000))
+            await self?.resumeWaiter(waiterID)
+        }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            waiters[waiterID] = continuation
+        }
+        timeoutTask.cancel()
+    }
+
+    private func resumeWaiter(_ id: UUID) {
+        if let continuation = waiters.removeValue(forKey: id) {
+            continuation.resume()
+        }
     }
 }

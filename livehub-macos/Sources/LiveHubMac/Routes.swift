@@ -1,3 +1,4 @@
+import Foundation
 import Vapor
 
 func configure(_ app: Application, config: AppConfig) throws {
@@ -7,7 +8,10 @@ func configure(_ app: Application, config: AppConfig) throws {
 
     let processor = TaskProcessor(
         config: config,
-        downloader: Downloader(timeout: config.downloadTimeout),
+        downloader: Downloader(
+            timeout: config.downloadTimeout,
+            maxDownloadBytes: config.maxDownloadBytes
+        ),
         liveMaker: LiveMaker(),
         photoSaver: PhotoSaver(),
         logger: app.logger
@@ -18,6 +22,7 @@ func configure(_ app: Application, config: AppConfig) throws {
         registry: registry,
         maxConcurrency: config.maxConcurrentTasks
     )
+    app.lifecycle.use(GracefulShutdownHandler(queue: queue))
 
     try routes(app, config: config, queue: queue, registry: registry)
 
@@ -52,6 +57,7 @@ func routes(
             throw Abort(.badRequest, reason: error.localizedDescription)
         }
 
+        await registry.markQueued(task.taskID)
         await queue.submit(task)
         return TaskAcceptedResponse(
             code: 0,
@@ -74,5 +80,36 @@ func routes(
             taskID: taskID,
             status: snapshot.state.rawValue
         )
+    }
+}
+
+/// Waits for in-flight downloads/PhotoKit writes during graceful shutdown.
+struct GracefulShutdownHandler: LifecycleHandler {
+    let queue: TaskQueue
+    let timeout: TimeInterval
+
+    init(queue: TaskQueue, timeout: TimeInterval = 30) {
+        self.queue = queue
+        self.timeout = timeout
+    }
+
+    func willBoot(_ application: Application) throws {}
+    func didBoot(_ application: Application) throws {}
+
+    func shutdown(_ application: Application) {
+        let semaphore = DispatchSemaphore(value: 0)
+        let queue = self.queue
+        let timeout = self.timeout
+        Task.detached {
+            await queue.waitUntilIdle(timeout: timeout)
+            semaphore.signal()
+        }
+        if semaphore.wait(timeout: .now() + timeout + 1) == .timedOut {
+            application.logger.warning("graceful shutdown timed out waiting for tasks")
+        }
+    }
+
+    func shutdownAsync(_ application: Application) async {
+        await queue.waitUntilIdle(timeout: timeout)
     }
 }

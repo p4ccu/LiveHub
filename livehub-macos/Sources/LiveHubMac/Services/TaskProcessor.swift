@@ -1,9 +1,15 @@
 import Foundation
 import Vapor
 
+/// Abstraction allowing tests to inject a deterministic processor into TaskQueue.
+protocol TaskProcessing: Sendable {
+    func process(_ task: ValidatedTask) async throws
+}
+
 /// Downloads every media item of a task and either writes it to Photos or to
-/// the configured local directory.
-actor TaskProcessor {
+/// the configured local directory. A struct because it has no mutable shared
+/// state; blocking file/image work no longer serializes unrelated tasks.
+struct TaskProcessor: Sendable, TaskProcessing {
     private let config: AppConfig
     private let downloader: Downloader
     private let liveMaker: LiveMaker
@@ -26,7 +32,10 @@ actor TaskProcessor {
 
     func process(_ task: ValidatedTask) async throws {
         let workspace = FileManager.default.temporaryDirectory
-            .appendingPathComponent("LiveHub-\(FileNaming.sanitized(task.taskID))", isDirectory: true)
+            .appendingPathComponent(
+                "LiveHub-\(FileNaming.sanitized(task.taskID))-\(UUID().uuidString)",
+                isDirectory: true
+            )
         do {
             try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         } catch {
@@ -151,8 +160,12 @@ actor TaskProcessor {
                     albumName: task.albumName
                 )
             } else {
-                try FileNaming.move(pair.image, into: saveDirectory, preferredBaseName: "\(baseName) (实况)")
-                try FileNaming.move(pair.video, into: saveDirectory, preferredBaseName: "\(baseName) (实况)")
+                try FileNaming.movePair(
+                    image: pair.image,
+                    video: pair.video,
+                    into: saveDirectory,
+                    baseName: "\(baseName) (实况)"
+                )
             }
         }
     }

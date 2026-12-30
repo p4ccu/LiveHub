@@ -38,6 +38,10 @@ actor TaskRegistry {
         snapshots[taskID]
     }
 
+    func count() -> Int {
+        snapshots.count
+    }
+
     private func store(taskID: String, state: TaskSnapshot.State, message: String) {
         snapshots[taskID] = TaskSnapshot(
             taskID: taskID,
@@ -48,11 +52,20 @@ actor TaskRegistry {
         pruneIfNeeded()
     }
 
+    private static let maxSnapshots = 500
+
     private func pruneIfNeeded() {
-        guard snapshots.count > 500 else {
-            return
-        }
         let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
         snapshots = snapshots.filter { $0.value.updatedAt > cutoff }
+        guard snapshots.count > Self.maxSnapshots else {
+            return
+        }
+        let overflow = snapshots.count - Self.maxSnapshots
+        let oldest = snapshots
+            .sorted { $0.value.updatedAt < $1.value.updatedAt }
+            .prefix(overflow)
+        for entry in oldest {
+            snapshots.removeValue(forKey: entry.key)
+        }
     }
 }

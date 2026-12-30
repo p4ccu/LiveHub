@@ -9,6 +9,7 @@ struct AppConfig: Sendable {
     let saveDirectory: URL
     let maxConcurrentTasks: Int
     let downloadTimeout: TimeInterval
+    let maxDownloadBytes: Int64
 
     static func load() throws -> AppConfig {
         try load(environment: ProcessInfo.processInfo.environment)
@@ -42,6 +43,11 @@ struct AppConfig: Sendable {
             throw LiveHubError.configuration("LIVEHUB_DOWNLOAD_TIMEOUT 必须是正数（秒）")
         }
 
+        let maxDownloadMB = Int(value("LIVEHUB_MAX_DOWNLOAD_MB") ?? "512") ?? -1
+        guard maxDownloadMB > 0 else {
+            throw LiveHubError.configuration("LIVEHUB_MAX_DOWNLOAD_MB 必须是正整数")
+        }
+
         let saveDirectory: URL
         if let path = value("LIVEHUB_SAVE_DIR") {
             saveDirectory = URL(
@@ -50,7 +56,7 @@ struct AppConfig: Sendable {
             )
         } else {
             saveDirectory = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Downloads/LiveHub", isDirectory: true)
+                .appendingPathComponent("Library/Application Support/LiveHub/downloads", isDirectory: true)
         }
 
         do {
@@ -65,7 +71,8 @@ struct AppConfig: Sendable {
             authToken: token,
             saveDirectory: saveDirectory,
             maxConcurrentTasks: concurrency,
-            downloadTimeout: timeout
+            downloadTimeout: timeout,
+            maxDownloadBytes: Int64(maxDownloadMB) * 1024 * 1024
         )
     }
 }

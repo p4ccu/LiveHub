@@ -21,6 +21,13 @@ let package = Package(
                 .product(name: "Vapor", package: "vapor")
             ],
             path: "Sources/LiveHubMac"
+        ),
+        .testTarget(
+            name: "LiveHubMacTests",
+            dependencies: [
+                .target(name: "LiveHubMac")
+            ],
+            path: "Tests/LiveHubMacTests"
         )
     ]
 )

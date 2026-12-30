@@ -340,13 +340,17 @@ Router 的所有配置均可通过环境变量覆盖。
 | `TZ` | `Asia/Shanghai` | 否 | 时区 |
 | `LIVEHUB_PORT` | `8080` | 否 | 容器内监听端口，保持上游默认 |
 | `LIVEHUB_AUTH_TOKEN` | 无 | 是 | iOS 快捷指令 -> Router 的 Bearer Token |
+| `LIVEHUB_READ_TIMEOUT` | `15` | 否 | HTTP 服务读超时（秒） |
+| `LIVEHUB_WRITE_TIMEOUT` | `90` | 否 | HTTP 服务写超时（秒） |
+| `LIVEHUB_UPSTREAM_TIMEOUT` | `40` | 否 | 上游解析请求与轮询总超时（秒） |
+| `LIVEHUB_MACOS_TIMEOUT` | `30` | 否 | 调用 macOS Agent 超时（秒） |
 | `LIVEHUB_XHS_API` | 无 | 是 | 小红书解析服务地址（不含路径） |
 | `LIVEHUB_XHS_PATH` | `/getXhsPicUrl` | 否 | 小红书解析路径 |
 | `LIVEHUB_XHS_COOKIE` | 空 | 否 | 可选小红书 Cookie |
 | `LIVEHUB_DOUYIN_API` | 无 | 是 | dtk 5.x 地址 |
 | `LIVEHUB_DOUYIN_PATH` | `/api/v1/douyin/video` | 否 | dtk 内容接口 |
 | `LIVEHUB_DOUYIN_API_KEY` | 无 | 是 | dtk API Key（`dtk_...`） |
-| `LIVEHUB_DOUYIN_WAIT` | `15` | 否 | dtk 长轮询秒数（0–300） |
+| `LIVEHUB_DOUYIN_WAIT` | `15` | 否 | dtk 长轮询秒数（0–300，且不得超过 `LIVEHUB_UPSTREAM_TIMEOUT`；`0` 表示不等待） |
 | `LIVEHUB_DOUYIN_INCLUDE_RAW` | `true` | 否 | 返回原始 aweme，用于抖音实况 |
 | `LIVEHUB_DOUYIN_MINIMAL` | `false` | 否 | 仅经典 v4 生效 |
 | `LIVEHUB_MACOS_ENDPOINT` | 无 | 是 | macOS Agent 完整任务地址 |
@@ -360,7 +364,7 @@ Router 的所有配置均可通过环境变量覆盖。
 | --- | --- | --- |
 | 无 | Router 为无状态路由，不挂载宿主机目录 | 无需 `PUID/PGID`；任务状态在内存中，重启后清空 |
 
-macOS 端的保存目录由 `LIVEHUB_SAVE_DIR`（默认 `~/Downloads/LiveHub`）控制，写入系统「照片」时使用 PhotoKit 权限。
+macOS 端的保存目录由 `LIVEHUB_SAVE_DIR`（默认 `~/Library/Application Support/LiveHub/downloads`）控制，写入系统「照片」时使用 PhotoKit 权限。
 
 #### 端口与健康检查
 
@@ -398,7 +402,7 @@ cd livehub-macos
 export LIVEHUB_HOST=0.0.0.0
 export LIVEHUB_PORT=9090
 export LIVEHUB_AUTH_TOKEN="your-macos-secret-token"
-# 推荐使用非 TCC 受保护目录；默认是 ~/Downloads/LiveHub
+# 默认即非 TCC 目录，可按需覆盖
 export LIVEHUB_SAVE_DIR="$HOME/Library/Application Support/LiveHub/downloads"
 
 .build/LiveHubMac.app/Contents/MacOS/LiveHubMac
@@ -409,9 +413,10 @@ export LIVEHUB_SAVE_DIR="$HOME/Library/Application Support/LiveHub/downloads"
 | `LIVEHUB_HOST` | `0.0.0.0` | 否 | 监听地址；仅本机访问可设为 `127.0.0.1` |
 | `LIVEHUB_PORT` | `9090` | 否 | 服务端口 |
 | `LIVEHUB_AUTH_TOKEN` | 无 | 是 | 与 Router 的 `macos_agent.auth_token` 一致 |
-| `LIVEHUB_SAVE_DIR` | `~/Downloads/LiveHub` | 否 | `save_to_photos=false` 时的保存目录 |
-| `LIVEHUB_MAX_CONCURRENCY` | `2` | 否 | 同时处理的任务数 |
+| `LIVEHUB_SAVE_DIR` | `~/Library/Application Support/LiveHub/downloads` | 否 | `save_to_photos=false` 时的保存目录 |
+| `LIVEHUB_MAX_CONCURRENCY` | `2` | 否 | 同时处理的任务数（FIFO 队列严格上限） |
 | `LIVEHUB_DOWNLOAD_TIMEOUT` | `120` | 否 | 单文件下载超时（秒） |
+| `LIVEHUB_MAX_DOWNLOAD_MB` | `512` | 否 | 单文件最大下载体积（MB），超限拒绝并清理临时文件 |
 
 3. **授予相册权限**：首次触发入库时，macOS 会弹窗请求访问「照片」权限，请点击**允许**并选择**完整访问权限**（创建相册、写入 Live Photo 需要读写权限；也可在 `系统设置 -> 隐私与安全性 -> 照片` 中手动授权）。
 4. **后台常驻（可选）**：
@@ -427,7 +432,7 @@ launchctl load ~/Library/LaunchAgents/com.livehub.macos.plist
 launchctl list | grep com.livehub.macos
 ```
 
-> 查看日志：`tail -f /tmp/livehub-macos.log /tmp/livehub-macos.err.log`。修改 plist 后需 `launchctl unload` 再 `load`。
+> 查看日志：`tail -f ~/Library/Logs/LiveHub/livehub-macos.log ~/Library/Logs/LiveHub/livehub-macos.err.log`。修改 plist 后需 `launchctl unload` 再 `load`。
 
 ### 最小权限编译与运行（不授予完全磁盘访问）
 
@@ -566,6 +571,12 @@ LIVEHUB_PORT=18080 ./scripts/run-router-local.sh   # 与已在跑的 Compose 并
 make macos-build           # swift build -c release
 make macos-app             # 生成 .build/LiveHubMac.app
 MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> make macos-remote-build
+
+# macOS Swift 单元测试（Swift Testing；不依赖 PhotoKit）
+cd livehub-macos && swift test
+# 仅安装 Command Line Tools（无 Xcode/XCTest）时需显式提供 Testing.framework：
+FRAMEWORKS=/Library/Developer/CommandLineTools/Library/Developer/Frameworks
+swift test -Xswiftc -F -Xswiftc "$FRAMEWORKS" -Xlinker -F -Xlinker "$FRAMEWORKS"
 
 # 可选门禁：提交前自动校验 Dockerfile
 make hooks
