@@ -37,8 +37,21 @@ go.work.sum
 
 # Local secrets and build output
 livehub-router/config.yaml
+livehub-router/config.local.yaml
 livehub-router/bin/
 livehub-router/*.out
+
+# Credentials / private material (never commit)
+*.pem
+*.key
+*.p12
+*.pfx
+*.mobileprovision
+*.keystore
+*.jks
+*.log
+secrets/
+.secrets*
 
 # Swift / macOS
 .build/
