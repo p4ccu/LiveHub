@@ -69,3 +69,4 @@ Makefile
 # context smaller and prevents test edits from invalidating COPY/build layers.
 livehub-router/**/*_test.go
 livehub-router/config.example.yaml
+assets/

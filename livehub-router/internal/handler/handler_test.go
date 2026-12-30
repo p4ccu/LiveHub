@@ -273,3 +273,42 @@ func TestHealthEndpointIsPublic(t *testing.T) {
 		t.Errorf("status = %d", recorder.Code)
 	}
 }
+
+func TestBrandAssetsAndLandingPage(t *testing.T) {
+	engine := testRouter(t, nil, &fakeDispatcher{})
+	cases := []struct {
+		path        string
+		contentType string
+		prefix      string
+	}{
+		{"/logo.svg", "image/svg+xml", "<?xml"},
+		{"/favicon.svg", "image/svg+xml", "<?xml"},
+		{"/logo.png", "image/png", "\x89PNG"},
+		{"/favicon.ico", "image/x-icon", ""},
+	}
+	for _, test := range cases {
+		request := httptest.NewRequest(http.MethodGet, test.path, nil)
+		recorder := httptest.NewRecorder()
+		engine.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusOK {
+			t.Errorf("%s status = %d", test.path, recorder.Code)
+			continue
+		}
+		if got := recorder.Header().Get("Content-Type"); got != test.contentType {
+			t.Errorf("%s content-type = %q, want %q", test.path, got, test.contentType)
+		}
+		if test.prefix != "" && !strings.HasPrefix(recorder.Body.String(), test.prefix) {
+			t.Errorf("%s body prefix mismatch", test.path)
+		}
+	}
+
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	recorder := httptest.NewRecorder()
+	engine.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("landing status = %d", recorder.Code)
+	}
+	if !strings.Contains(recorder.Body.String(), "logo.svg") || !strings.Contains(recorder.Body.String(), "LiveHub") {
+		t.Errorf("landing page missing brand content")
+	}
+}

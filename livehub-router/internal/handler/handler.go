@@ -15,6 +15,7 @@ import (
 	"github.com/p4ccu/LiveHub/livehub-router/internal/middleware"
 	"github.com/p4ccu/LiveHub/livehub-router/internal/model"
 	"github.com/p4ccu/LiveHub/livehub-router/internal/parser"
+	"github.com/p4ccu/LiveHub/livehub-router/internal/webassets"
 )
 
 const maxDispatchBody = 64 << 10
@@ -57,6 +58,21 @@ func NewRouter(cfg *config.Config, parsers []parser.Parser, dispatcher TaskDispa
 	engine.Use(gin.Logger(), gin.Recovery())
 	engine.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	})
+	engine.GET("/", func(c *gin.Context) {
+		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(brandLandingHTML))
+	})
+	engine.GET("/logo.svg", func(c *gin.Context) {
+		serveBrandAsset(c, "image/svg+xml", webassets.LogoSVG)
+	})
+	engine.GET("/favicon.svg", func(c *gin.Context) {
+		serveBrandAsset(c, "image/svg+xml", webassets.LogoSVG)
+	})
+	engine.GET("/logo.png", func(c *gin.Context) {
+		serveBrandAsset(c, "image/png", webassets.LogoPNG)
+	})
+	engine.GET("/favicon.ico", func(c *gin.Context) {
+		serveBrandAsset(c, "image/x-icon", webassets.FaviconICO)
 	})
 
 	api := engine.Group("/api/v1")
@@ -171,3 +187,52 @@ func (h *Handler) fail(c *gin.Context, status int, message string) {
 		Message: message,
 	})
 }
+
+func serveBrandAsset(c *gin.Context, contentType string, data []byte) {
+	c.Header("Cache-Control", "public, max-age=86400")
+	c.Data(http.StatusOK, contentType, data)
+}
+
+const brandLandingHTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiveHub</title>
+<link rel="icon" href="favicon.ico">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+    background: radial-gradient(circle at 20% 10%, #5ce1ff55, transparent 45%),
+                radial-gradient(circle at 85% 90%, #a855f755, transparent 45%), #0b1020;
+  }
+  main {
+    width: min(92vw, 520px); padding: 42px 36px; text-align: center; color: #fff;
+    border-radius: 32px; border: 1px solid #ffffff30;
+    background: linear-gradient(145deg, #ffffff26, #ffffff0a);
+    box-shadow: 0 30px 80px #0008; backdrop-filter: blur(24px) saturate(1.4);
+  }
+  img { width: 128px; height: 128px; border-radius: 30px; box-shadow: 0 18px 40px #0006; }
+  h1 { margin: 20px 0 6px; font-size: 34px; letter-spacing: -0.03em; }
+  p { margin: 0 0 24px; color: #ffffffb8; }
+  a {
+    display: inline-block; margin: 6px; padding: 11px 20px; color: #fff; text-decoration: none;
+    border-radius: 999px; border: 1px solid #ffffff36; background: #ffffff1c;
+  }
+</style>
+</head>
+<body>
+<main>
+  <img src="logo.svg" alt="LiveHub">
+  <h1>LiveHub</h1>
+  <p>面向 iOS 快捷指令的跨平台无水印媒体路由与实况照片中枢</p>
+  <a href="healthz">健康检查</a>
+  <a href="logo.png">Logo PNG</a>
+</main>
+</body>
+</html>
+`

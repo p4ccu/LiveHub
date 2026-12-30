@@ -1,5 +1,9 @@
 # LiveHub（实况中枢）
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/p4ccu/LiveHub/main/assets/logo-512.png" width="140" alt="LiveHub Logo">
+</p>
+
 > 面向 iOS 快捷指令的跨平台无水印媒体路由与 macOS 实况照片（Live Photo）合成中枢。
 
 **LiveHub** 是一套基于 **Go + Swift** 构建的苹果生态媒体自动化方案。通过 iOS 快捷指令一键触发，路由网关自动识别小红书、抖音等平台链接，调用上游解析服务获取最高画质无水印 CDN 直链，再通过安全令牌（Token）推送至 macOS 本地服务完成统一下载、原生 Apple Live Photo 合成与相册入库。
@@ -131,6 +135,7 @@ LiveHub/
 │   ├── scripts/render-launchd.sh # 从 .env 渲染带真实 Token 的 launchd plist
 │   └── launchd/
 │       └── com.livehub.macos.plist  # macOS 开机自启守护进程配置
+├── assets/                      # LiveHub 品牌 Logo（SVG/多尺寸 PNG/favicon）
 ├── Dockerfile                   # 根构建上下文：Go Router 多阶段镜像
 ├── docker-compose.yml           # 仅编排 Router，复用已部署的上游服务
 ├── nginx.yaml                   # 本地 Nginx 部署参考（已 gitignore，不入库）
@@ -243,6 +248,8 @@ Authorization: Bearer <YOUR_SECRET_TOKEN>
 ### 4. 运维接口
 
 * **Router 健康检查**：`GET /healthz`（无需鉴权，返回 `{"status":"ok"}`）
+* **品牌资源**：`GET /logo.svg`、`GET /logo.png`、`GET /favicon.ico`、`GET /favicon.svg`；`GET /` 返回带 LiveHub Logo 的轻量品牌页（均无需鉴权）
+* **Logo 资产**：源文件在 `assets/`（SVG + 16–1024 PNG + favicon.ico）；macOS App 使用 `Resources/AppIcon.icns` 与控制台 `BrandLogo`；Docker/Unraid icon 指向仓库 `assets/logo-512.png`。Docker Hub 仓库 README 会显示顶部 Logo，仓库头像可在 Docker Hub 设置中使用 `assets/logo-512.png` 上传。
 * **macOS 任务状态**：`GET /api/v1/tasks/:task_id`（Bearer 鉴权，返回 `queued` / `running` / `succeeded` / `failed`）
 * **macOS 健康检查**：`GET /healthz`（无需鉴权）
 

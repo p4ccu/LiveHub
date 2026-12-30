@@ -64,7 +64,7 @@ services:
     mem_limit: 256m
 
     labels:
-      "net.unraid.docker.icon": "https://example.com/livehub.webp"
+      "net.unraid.docker.icon": "https://raw.githubusercontent.com/p4ccu/LiveHub/main/assets/logo-512.png"
       "net.unraid.docker.webui": "http://[IP]:[PORT:10099]/healthz"
 
     networks:
