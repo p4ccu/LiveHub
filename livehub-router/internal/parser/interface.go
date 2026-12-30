@@ -22,6 +22,7 @@ var ErrUnsupportedPlatform = errors.New("unsupported platform")
 type Result struct {
 	Platform string
 	Title    string
+	Author   string
 	Items    []model.MediaItem
 	Headers  map[string]string
 }

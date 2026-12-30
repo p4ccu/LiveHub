@@ -71,6 +71,7 @@ struct TaskProcessor: Sendable, TaskProcessing {
         logger.info("task completed", metadata: [
             "task_id": .string(task.taskID),
             "platform": .string(task.platform),
+            "author": .string(task.author),
             "items": .stringConvertible(task.items.count),
             "save_to_photos": .stringConvertible(task.saveToPhotos)
         ])
@@ -101,11 +102,18 @@ struct TaskProcessor: Sendable, TaskProcessing {
                 let photoFile = try liveMaker.imageForPhotoLibrary(
                     file,
                     outputDirectory: workspace,
-                    baseName: "\(baseName)-photo"
+                    baseName: "\(baseName)-photo",
+                    author: task.author
                 )
                 try await photoSaver.saveImage(at: photoFile, albumName: task.albumName)
             } else {
-                try FileNaming.move(file, into: saveDirectory, preferredBaseName: baseName)
+                let annotatedFile = try liveMaker.imageWithMetadata(
+                    file,
+                    outputDirectory: workspace,
+                    baseName: "\(baseName)-author",
+                    author: task.author
+                )
+                try FileNaming.move(annotatedFile, into: saveDirectory, preferredBaseName: baseName)
             }
 
         case .video:
@@ -119,10 +127,16 @@ struct TaskProcessor: Sendable, TaskProcessing {
                 baseName: "\(baseName)-video",
                 defaultExtension: "mp4"
             )
+            let annotatedFile = try await liveMaker.videoWithAuthorMetadata(
+                file,
+                outputDirectory: workspace,
+                baseName: "\(baseName)-author",
+                author: task.author
+            )
             if task.saveToPhotos {
-                try await photoSaver.saveVideo(at: file, albumName: task.albumName)
+                try await photoSaver.saveVideo(at: annotatedFile, albumName: task.albumName)
             } else {
-                try FileNaming.move(file, into: saveDirectory, preferredBaseName: baseName)
+                try FileNaming.move(annotatedFile, into: saveDirectory, preferredBaseName: baseName)
             }
 
         case .livePhoto:
@@ -150,7 +164,8 @@ struct TaskProcessor: Sendable, TaskProcessing {
                 imageURL: imageFile,
                 videoURL: videoFile,
                 outputDirectory: workspace,
-                baseName: baseName
+                baseName: baseName,
+                author: task.author
             )
 
             if task.saveToPhotos {

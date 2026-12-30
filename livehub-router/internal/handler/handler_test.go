@@ -222,6 +222,7 @@ func TestDispatchSuccessUsesDefaults(t *testing.T) {
 		result: &parser.Result{
 			Platform: model.PlatformXiaohongshu,
 			Title:    "",
+			Author:   "作者昵称",
 			Items: []model.MediaItem{
 				{Type: model.MediaTypeLivePhoto, ImageURL: "https://img/1.jpg", VideoURL: "https://vid/1.mp4"},
 			},
@@ -261,6 +262,9 @@ func TestDispatchSuccessUsesDefaults(t *testing.T) {
 	}
 	if agent.task.AlbumName != "LiveHub" || !agent.task.SaveToPhotos {
 		t.Errorf("defaults not applied: %#v", agent.task)
+	}
+	if agent.task.Author != "作者昵称" {
+		t.Errorf("author = %q, want 作者昵称", agent.task.Author)
 	}
 	if agent.task.Headers["Referer"] != "https://www.xiaohongshu.com/" {
 		t.Errorf("headers = %#v", agent.task.Headers)

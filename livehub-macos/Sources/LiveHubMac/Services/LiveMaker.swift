@@ -20,7 +20,8 @@ struct LiveMaker: Sendable {
         imageURL: URL,
         videoURL: URL,
         outputDirectory: URL,
-        baseName: String
+        baseName: String,
+        author: String = ""
     ) async throws -> (image: URL, video: URL) {
         do {
             try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
@@ -40,8 +41,18 @@ struct LiveMaker: Sendable {
             fileExtension: "mov"
         )
 
-        try writeStillImage(from: imageURL, to: stillImageURL, assetIdentifier: identifier)
-        try await remuxVideo(from: videoURL, to: motionVideoURL, assetIdentifier: identifier)
+        try writeStillImage(
+            from: imageURL,
+            to: stillImageURL,
+            assetIdentifier: identifier,
+            author: author
+        )
+        try await remuxVideo(
+            from: videoURL,
+            to: motionVideoURL,
+            assetIdentifier: identifier,
+            author: author
+        )
 
         return (stillImageURL, motionVideoURL)
     }
@@ -49,18 +60,35 @@ struct LiveMaker: Sendable {
     /// PhotoKit accepts JPEG/PNG/HEIC directly; convert other formats (WebP,
     /// AVIF, ...) to JPEG before saving a standalone image. Detect by content
     /// rather than by the URL extension, because CDN paths often have none.
-    func imageForPhotoLibrary(_ imageURL: URL, outputDirectory: URL, baseName: String) throws -> URL {
+    func imageForPhotoLibrary(
+        _ imageURL: URL,
+        outputDirectory: URL,
+        baseName: String,
+        author: String = ""
+    ) throws -> URL {
+        let normalizedAuthor = MediaMetadataWriter.normalizedAuthor(author)
         if let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
-           let type = CGImageSourceGetType(source) as String? {
-            let accepted = [
-                UTType.jpeg.identifier,
-                UTType.png.identifier,
-                UTType.heic.identifier,
-                UTType.heif.identifier
-            ]
-            if accepted.contains(type) {
+           let type = CGImageSourceGetType(source) as String?,
+           MediaMetadataWriter.supportedImageTypes.contains(type) {
+            guard let normalizedAuthor else {
                 return imageURL
             }
+            try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+            let fileExtension = MediaMetadataWriter.imageFileExtension(
+                forImageType: type,
+                fallback: imageURL.pathExtension
+            )
+            let destination = FileNaming.uniqueDestination(
+                in: outputDirectory,
+                baseName: baseName,
+                fileExtension: fileExtension
+            )
+            try MediaMetadataWriter.writeImageCopy(
+                from: imageURL,
+                to: destination,
+                author: normalizedAuthor
+            )
+            return destination
         }
 
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
@@ -69,11 +97,132 @@ struct LiveMaker: Sendable {
             baseName: baseName,
             fileExtension: "jpg"
         )
-        try writeStillImage(from: imageURL, to: destination, assetIdentifier: nil)
+        try writeStillImage(
+            from: imageURL,
+            to: destination,
+            assetIdentifier: nil,
+            author: author
+        )
         return destination
     }
 
-    private func writeStillImage(from sourceURL: URL, to destinationURL: URL, assetIdentifier: String?) throws {
+    /// Adds author metadata to a locally saved image while keeping its format.
+    /// Formats ImageIO cannot edit are returned unchanged rather than failing
+    /// the whole task.
+    func imageWithMetadata(
+        _ imageURL: URL,
+        outputDirectory: URL,
+        baseName: String,
+        author: String = ""
+    ) throws -> URL {
+        guard let normalizedAuthor = MediaMetadataWriter.normalizedAuthor(author),
+              let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
+              let type = CGImageSourceGetType(source) as String?,
+              MediaMetadataWriter.supportedImageTypes.contains(type) else {
+            return imageURL
+        }
+        try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+        let fileExtension = MediaMetadataWriter.imageFileExtension(
+            forImageType: type,
+            fallback: imageURL.pathExtension
+        )
+        let destination = FileNaming.uniqueDestination(
+            in: outputDirectory,
+            baseName: baseName,
+            fileExtension: fileExtension
+        )
+        do {
+            try MediaMetadataWriter.writeImageCopy(
+                from: imageURL,
+                to: destination,
+                author: normalizedAuthor
+            )
+            return destination
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            return imageURL
+        }
+    }
+
+    /// Adds QuickTime artist metadata to a standalone video without
+    /// re-encoding the video/audio tracks.
+    func videoWithAuthorMetadata(
+        _ videoURL: URL,
+        outputDirectory: URL,
+        baseName: String,
+        author: String = ""
+    ) async throws -> URL {
+        guard let normalizedAuthor = MediaMetadataWriter.normalizedAuthor(author) else {
+            return videoURL
+        }
+        try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+
+        let fileType: AVFileType
+        let fileExtension: String
+        switch videoURL.pathExtension.lowercased() {
+        case "mov":
+            fileType = .mov
+            fileExtension = "mov"
+        case "m4v":
+            fileType = .m4v
+            fileExtension = "m4v"
+        default:
+            fileType = .mp4
+            fileExtension = "mp4"
+        }
+
+        let destination = FileNaming.uniqueDestination(
+            in: outputDirectory,
+            baseName: baseName,
+            fileExtension: fileExtension
+        )
+        let asset = AVURLAsset(url: videoURL)
+        guard let session = AVAssetExportSession(
+            asset: asset,
+            presetName: AVAssetExportPresetPassthrough
+        ) else {
+            throw LiveHubError.videoProcessing("无法创建视频导出会话")
+        }
+        guard session.supportedFileTypes.contains(where: { $0.rawValue == fileType.rawValue }) else {
+            throw LiveHubError.videoProcessing("视频导出不支持目标格式 \(fileExtension)")
+        }
+
+        var metadata = asset.metadata.filter { !MediaMetadataWriter.isArtistMetadata($0) }
+        metadata.append(contentsOf: MediaMetadataWriter.videoArtistMetadataItems(author: normalizedAuthor))
+        session.outputURL = destination
+        session.outputFileType = fileType
+        session.metadata = metadata
+
+        do {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                session.exportAsynchronously {
+                    switch session.status {
+                    case .completed:
+                        continuation.resume()
+                    case .failed:
+                        continuation.resume(throwing: LiveHubError.videoProcessing(
+                            session.error?.localizedDescription ?? "导出视频失败"
+                        ))
+                    case .cancelled:
+                        continuation.resume(throwing: LiveHubError.videoProcessing("视频导出已取消"))
+                    default:
+                        continuation.resume(throwing: LiveHubError.videoProcessing("视频导出未完成"))
+                    }
+                }
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
+        return destination
+    }
+
+    private func writeStillImage(
+        from sourceURL: URL,
+        to destinationURL: URL,
+        assetIdentifier: String?,
+        author: String = ""
+    ) throws {
         guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil) else {
             throw LiveHubError.imageProcessing("无法读取图片 \(sourceURL.lastPathComponent)")
         }
@@ -107,9 +256,12 @@ struct LiveMaker: Sendable {
         for form in forms {
             try? FileManager.default.removeItem(at: destinationURL)
             do {
-                var properties: [String: Any] = [
-                    kCGImageDestinationLossyCompressionQuality as String: 0.95
-                ]
+                var properties = MediaMetadataWriter.imageProperties(
+                    author: author,
+                    base: [
+                        kCGImageDestinationLossyCompressionQuality as String: 0.95
+                    ]
+                )
                 if let makerApple = form.makerApple {
                     properties[kCGImagePropertyMakerAppleDictionary as String] = makerApple
                 }
@@ -157,14 +309,20 @@ struct LiveMaker: Sendable {
         return nil
     }
 
-    private func remuxVideo(from sourceURL: URL, to destinationURL: URL, assetIdentifier: String) async throws {
+    private func remuxVideo(
+        from sourceURL: URL,
+        to destinationURL: URL,
+        assetIdentifier: String,
+        author: String = ""
+    ) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     try Self.remuxSynchronously(
                         sourceURL: sourceURL,
                         destinationURL: destinationURL,
-                        assetIdentifier: assetIdentifier
+                        assetIdentifier: assetIdentifier,
+                        author: author
                     )
                     continuation.resume()
                 } catch {
@@ -177,7 +335,8 @@ struct LiveMaker: Sendable {
     private static func remuxSynchronously(
         sourceURL: URL,
         destinationURL: URL,
-        assetIdentifier: String
+        assetIdentifier: String,
+        author: String = ""
     ) throws {
         let asset = AVURLAsset(url: sourceURL)
         guard let videoTrack = asset.tracks(withMediaType: .video).first else {
@@ -280,7 +439,9 @@ struct LiveMaker: Sendable {
         identifierItem.keySpace = AVMetadataKeySpace.quickTimeMetadata
         identifierItem.key = "com.apple.quicktime.content.identifier" as NSString
         identifierItem.value = assetIdentifier as NSString
-        writer.metadata = [identifierItem]
+        var movieMetadata: [AVMetadataItem] = [identifierItem]
+        movieMetadata.append(contentsOf: MediaMetadataWriter.videoArtistMetadataItems(author: author))
+        writer.metadata = movieMetadata
 
         let metadataInput = try makeStillImageTimeInput()
         metadataInput.expectsMediaDataInRealTime = false

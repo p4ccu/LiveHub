@@ -42,6 +42,64 @@ func firstString(m map[string]any, keys ...string) string {
 	return ""
 }
 
+// extractAuthor finds the creator nickname across the response shapes returned
+// by the XHS and dtk services. Root author strings, nested author/user objects
+// and common snake_case/camelCase aliases are all accepted.
+func extractAuthor(roots ...map[string]any) string {
+	for _, root := range roots {
+		if author := authorFromMap(root, 0); author != "" {
+			return author
+		}
+	}
+	return ""
+}
+
+func authorFromMap(m map[string]any, depth int) string {
+	if m == nil || depth > 3 {
+		return ""
+	}
+	for _, key := range []string{
+		"authorName", "author_name", "nickname", "nickName", "nick_name",
+		"userName", "user_name",
+	} {
+		if value := firstString(m, key); value != "" {
+			return value
+		}
+	}
+	if value := firstString(m, "author"); value != "" {
+		return value
+	}
+
+	// Nested objects such as author.nickname or user.nick_name.
+	for _, key := range []string{
+		"author", "authorInfo", "author_info", "user", "userInfo", "user_info",
+		"owner", "creator",
+	} {
+		nested := mapValue(m, key)
+		if nested == nil {
+			continue
+		}
+		if value := firstString(nested,
+			"nickname", "nickName", "nick_name", "userName", "user_name",
+			"name", "uniqueId", "unique_id",
+		); value != "" {
+			return value
+		}
+	}
+
+	// Wrapped payloads: dtk data/aweme_detail/raw, XHS note/noteInfo, etc.
+	for _, key := range []string{
+		"data", "aweme_detail", "raw", "note", "noteInfo", "note_info", "info",
+	} {
+		if nested := mapValue(m, key); nested != nil {
+			if value := authorFromMap(nested, depth+1); value != "" {
+				return value
+			}
+		}
+	}
+	return ""
+}
+
 // numberValue converts the numeric representations produced by encoding/json.
 func numberValue(value any) float64 {
 	switch typed := value.(type) {

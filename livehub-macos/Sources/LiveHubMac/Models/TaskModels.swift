@@ -69,6 +69,7 @@ struct TaskRequest: Content, Sendable {
     let taskID: String
     let platform: String
     let title: String?
+    let author: String?
     let albumName: String
     let saveToPhotos: Bool
     let headers: [String: String]?
@@ -78,6 +79,7 @@ struct TaskRequest: Content, Sendable {
         case taskID = "task_id"
         case platform
         case title
+        case author
         case albumName = "album_name"
         case saveToPhotos = "save_to_photos"
         case headers
@@ -89,6 +91,7 @@ struct TaskRequest: Content, Sendable {
         taskID = try container.decode(String.self, forKey: .taskID)
         platform = try container.decodeIfPresent(String.self, forKey: .platform) ?? "unknown"
         title = try container.decodeIfPresent(String.self, forKey: .title)
+        author = try container.decodeIfPresent(String.self, forKey: .author)
         albumName = try container.decodeIfPresent(String.self, forKey: .albumName) ?? "LiveHub"
         saveToPhotos = try container.decodeIfPresent(Bool.self, forKey: .saveToPhotos) ?? true
         headers = try container.decodeIfPresent([String: String].self, forKey: .headers)
@@ -119,6 +122,7 @@ struct TaskRequest: Content, Sendable {
             taskID: identifier,
             platform: platform,
             title: (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+            author: (author ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             albumName: album.isEmpty ? "LiveHub" : album,
             saveToPhotos: saveToPhotos,
             headers: cleanHeaders,
@@ -131,6 +135,7 @@ struct ValidatedTask: Sendable {
     let taskID: String
     let platform: String
     let title: String
+    let author: String
     let albumName: String
     let saveToPhotos: Bool
     let headers: [String: String]

@@ -119,6 +119,13 @@ func (p *XHS) Parse(ctx context.Context, shareURL string) (*Result, error) {
 		return nil, fmt.Errorf("xhs parser: %s", decoded.Error)
 	}
 
+	var root map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(responseBody))
+	decoder.UseNumber()
+	if err := decoder.Decode(&root); err != nil {
+		return nil, fmt.Errorf("decode xhs response: %w", err)
+	}
+
 	items := xhsStructuredItems(decoded.Items)
 	if len(items) == 0 {
 		// Older xhs_pic_download versions only return the flat array.
@@ -130,6 +137,7 @@ func (p *XHS) Parse(ctx context.Context, shareURL string) (*Result, error) {
 
 	return &Result{
 		Platform: model.PlatformXiaohongshu,
+		Author:   extractAuthor(root),
 		Items:    items,
 		Headers:  xhsHeaders(),
 	}, nil

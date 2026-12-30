@@ -32,6 +32,7 @@ struct TaskQueueTests {
             taskID: taskID,
             platform: "xiaohongshu",
             title: "标题",
+            author: "作者",
             albumName: "LiveHub",
             saveToPhotos: false,
             headers: [:],

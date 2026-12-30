@@ -12,6 +12,7 @@ func TestTaskRequestJSONContract(t *testing.T) {
 		TaskID:       "lh_20261126_9f8a7b",
 		Platform:     PlatformXiaohongshu,
 		Title:        "作品标题",
+		Author:       "作者昵称",
 		AlbumName:    "LiveHub",
 		SaveToPhotos: true,
 		Headers:      map[string]string{"Referer": "https://www.xiaohongshu.com/"},
@@ -32,7 +33,7 @@ func TestTaskRequestJSONContract(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, key := range []string{"task_id", "platform", "title", "album_name", "save_to_photos", "headers", "items"} {
+	for _, key := range []string{"task_id", "platform", "title", "author", "album_name", "save_to_photos", "headers", "items"} {
 		if _, ok := decoded[key]; !ok {
 			t.Errorf("missing top-level field %q in %s", key, data)
 		}

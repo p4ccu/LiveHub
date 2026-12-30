@@ -38,6 +38,7 @@ type TaskRequest struct {
 	TaskID       string            `json:"task_id"`
 	Platform     string            `json:"platform"`
 	Title        string            `json:"title,omitempty"`
+	Author       string            `json:"author,omitempty"`
 	AlbumName    string            `json:"album_name"`
 	SaveToPhotos bool              `json:"save_to_photos"`
 	Headers      map[string]string `json:"headers,omitempty"`

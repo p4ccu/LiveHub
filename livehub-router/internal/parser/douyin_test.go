@@ -100,6 +100,7 @@ func TestDouyinRawLivePhoto(t *testing.T) {
 		"data": {
 			"aweme_detail": {
 				"desc": "实况作品",
+				"author": {"nickname": "抖音作者"},
 				"images": [
 					{
 						"url_list": ["https://p3.douyinpic.com/image-1.jpg"],
@@ -120,6 +121,9 @@ func TestDouyinRawLivePhoto(t *testing.T) {
 	}
 	if len(result.Items) != 2 {
 		t.Fatalf("items = %#v", result.Items)
+	}
+	if result.Author != "抖音作者" {
+		t.Errorf("author = %q, want 抖音作者", result.Author)
 	}
 	if result.Items[0].Type != model.MediaTypeLivePhoto {
 		t.Errorf("item 0 type = %q", result.Items[0].Type)
@@ -582,6 +586,30 @@ func TestDouyinDtkPollingTerminalStates(t *testing.T) {
 				t.Errorf("polls = %d, want 1 (terminal state must stop immediately)", polls)
 			}
 		})
+	}
+}
+
+func TestDouyinNormalizedAuthorObject(t *testing.T) {
+	server := newDouyinServer(t, `{
+		"success": true,
+		"data": {
+			"desc": "归一化作者",
+			"author": {"nickname": "抖音归一化作者"},
+			"downloads": {"video": "https://video.example/out.mp4"}
+		}
+	}`, nil)
+	defer server.Close()
+
+	adapter, err := NewDouyin(DouyinOptions{BaseURL: server.URL, Client: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := adapter.Parse(context.Background(), "https://v.douyin.com/abc/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Author != "抖音归一化作者" {
+		t.Errorf("author = %q, want 抖音归一化作者", result.Author)
 	}
 }
 

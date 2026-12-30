@@ -111,6 +111,7 @@ func TestXHSParseStructuredItems(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotImport = r.URL.Query().Get("import")
 		_ = json.NewEncoder(w).Encode(map[string]any{
+			"author": map[string]any{"nickname": "红书作者"},
 			"picUrlArray": []string{
 				"https://ci.xiaohongshu.com/live-still",
 				"https://ci.xiaohongshu.com/static",
@@ -159,6 +160,9 @@ func TestXHSParseStructuredItems(t *testing.T) {
 	}
 	if gotImport != "0" {
 		t.Errorf("import query = %q, want 0 to disable duplicate worker import", gotImport)
+	}
+	if result.Author != "红书作者" {
+		t.Errorf("author = %q, want 红书作者", result.Author)
 	}
 	if len(result.Items) != 3 {
 		t.Fatalf("items = %#v", result.Items)
@@ -223,6 +227,47 @@ func TestXHSParseHTTPFailure(t *testing.T) {
 	adapter, _ := NewXHS(XHSOptions{BaseURL: server.URL, Client: server.Client()})
 	if _, err := adapter.Parse(context.Background(), "https://xhslink.com/a/abc"); err == nil {
 		t.Fatal("Parse() should fail on HTTP 500")
+	}
+}
+
+func TestXHSAuthorAliases(t *testing.T) {
+	cases := []struct {
+		name string
+		body map[string]any
+		want string
+	}{
+		{
+			name: "root author string",
+			body: map[string]any{"author": "作者A", "picUrlArray": []string{"https://ci.xiaohongshu.com/a.jpg"}},
+			want: "作者A",
+		},
+		{
+			name: "nested user nickname",
+			body: map[string]any{
+				"data":        map[string]any{"user": map[string]any{"nick_name": "作者B"}},
+				"picUrlArray": []string{"https://ci.xiaohongshu.com/a.jpg"},
+			},
+			want: "作者B",
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_ = json.NewEncoder(w).Encode(test.body)
+			}))
+			defer server.Close()
+			adapter, err := NewXHS(XHSOptions{BaseURL: server.URL, Client: server.Client()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := adapter.Parse(context.Background(), "https://xhslink.com/a/abc")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Author != test.want {
+				t.Errorf("author = %q, want %q", result.Author, test.want)
+			}
+		})
 	}
 }
 

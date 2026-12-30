@@ -149,6 +149,7 @@ func (p *Douyin) Parse(ctx context.Context, shareURL string) (*Result, error) {
 	return &Result{
 		Platform: model.PlatformDouyin,
 		Title:    title,
+		Author:   extractAuthor(detail, payload),
 		Items:    items,
 		Headers:  douyinHeaders(),
 	}, nil

@@ -10,6 +10,7 @@ struct TaskRequestTests {
           "task_id": "lh_20261230_abcdef",
           "platform": "xiaohongshu",
           "title": "作品标题",
+          "author": "作者昵称",
           "album_name": "旅行",
           "save_to_photos": false,
           "headers": {"Referer": "https://www.xiaohongshu.com/", "User-Agent": "LiveHubTest"},
@@ -27,6 +28,7 @@ struct TaskRequestTests {
         #expect(task.taskID == "lh_20261230_abcdef")
         #expect(task.platform == "xiaohongshu")
         #expect(task.title == "作品标题")
+        #expect(task.author == "作者昵称")
         #expect(task.albumName == "旅行")
         #expect(task.saveToPhotos == false)
         #expect(task.headers["Referer"] == "https://www.xiaohongshu.com/")
@@ -49,6 +51,7 @@ struct TaskRequestTests {
         let task = try request.validated()
         #expect(task.platform == "unknown")
         #expect(task.title == "")
+        #expect(task.author == "")
         #expect(task.albumName == "LiveHub")
         #expect(task.saveToPhotos == true)
         #expect(task.headers.isEmpty)
