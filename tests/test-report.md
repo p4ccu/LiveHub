@@ -1,7 +1,7 @@
 # 测试执行报告
 
-- 时间：2026-12-30 22:43:59
-- 分支/提交：main @ 256d9bd
+- 时间：2026-12-30 22:45:53
+- 分支/提交：main @ 1053c53
 
 | 层 | 命令 | 结果 | 耗时 | 备注 |
 |---|---|---|---|---|
@@ -18,11 +18,9 @@
 ## 剩余风险
 - 无（五层均实际执行）
 
-## 平台相簿默认值验证
-- Go：`gofmt` / `go vet` / `go test ./...` 通过；新增 `TestPlatformAlbumDefaults` 与 `TestDispatchUsesPlatformSpecificAlbumDefaults`
-- Compose：`docker compose config -q` 通过；解析结果
-  - `LIVEHUB_ALBUM_NAME=LiveHub`
-  - `LIVEHUB_XHS_ALBUM_NAME=LiveHub 小红书`
-  - `LIVEHUB_DOUYIN_ALBUM_NAME=LiveHub 抖音`
-- 优先级验证：请求 `album_name` > 平台专属默认 > 通用 `LIVEHUB_ALBUM_NAME`
-- Router 为无状态服务、无 host volume；`PUID/PGID` 未启用（Dockerfile 固定 `USER 10001:10001`）
+## Logo 简化验证
+- Logo 已改为纯色扁平样式：`#0A84FF` 圆角方底 + 单个白色圆角播放三角，无渐变/阴影/光晕
+- 资源已同步：`assets/*`、`internal/webassets/assets/*`、`Resources/AppIcon.icns`（92K）、`Resources/logo.png`
+- Go 测试 `go test ./...` 通过；`docker compose config -q` 通过
+- 远程打包：`remote-macos-package.sh --dmg` 通过，最新 `dist/macos/LiveHubMac-1.0.0.zip`（9.2M）/ `.dmg`（11M）
+- 完整五层回归通过（5/5）
