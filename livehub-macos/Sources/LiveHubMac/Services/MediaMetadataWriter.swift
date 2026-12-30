@@ -37,6 +37,8 @@ enum MediaMetadataWriter {
 
         var iptc = (properties[kCGImagePropertyIPTCDictionary as String] as? [String: Any]) ?? [:]
         iptc[kCGImagePropertyIPTCByline as String] = author
+        iptc[kCGImagePropertyIPTCKeywords as String] = [author]
+        iptc[kCGImagePropertyIPTCCaptionAbstract as String] = "作者：\(author)"
         properties[kCGImagePropertyIPTCDictionary as String] = iptc
 
         return properties
@@ -68,6 +70,7 @@ enum MediaMetadataWriter {
     }
 
     private static let quickTimeArtistKey = "com.apple.quicktime.artist"
+    private static let quickTimeCommentKey = "com.apple.quicktime.comment"
 
     static func videoArtistMetadataItems(author: String?) -> [AVMetadataItem] {
         guard let author = normalizedAuthor(author) else {
@@ -80,11 +83,22 @@ enum MediaMetadataWriter {
         return [item]
     }
 
+    static func videoCaptionMetadataItems(author: String?) -> [AVMetadataItem] {
+        guard let author = normalizedAuthor(author) else {
+            return []
+        }
+        let item = AVMutableMetadataItem()
+        item.keySpace = .quickTimeMetadata
+        item.key = quickTimeCommentKey as NSString
+        item.value = "作者：\(author)" as NSString
+        return [item]
+    }
+
     static func isArtistMetadata(_ item: AVMetadataItem) -> Bool {
         guard let key = item.key as? String else {
             return false
         }
-        return key == quickTimeArtistKey
+        return key == quickTimeArtistKey || key == quickTimeCommentKey
     }
 
     static func imageFileExtension(forImageType type: String, fallback: String) -> String {

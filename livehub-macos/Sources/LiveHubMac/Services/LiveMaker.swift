@@ -200,6 +200,7 @@ struct LiveMaker: Sendable {
         let existingMetadata = try await asset.load(.metadata)
         var metadata = existingMetadata.filter { !MediaMetadataWriter.isArtistMetadata($0) }
         metadata.append(contentsOf: MediaMetadataWriter.videoArtistMetadataItems(author: normalizedAuthor))
+        metadata.append(contentsOf: MediaMetadataWriter.videoCaptionMetadataItems(author: normalizedAuthor))
         session.outputURL = destination
         session.outputFileType = fileType
         session.metadata = metadata
@@ -472,6 +473,7 @@ struct LiveMaker: Sendable {
         identifierItem.value = assetIdentifier as NSString
         var movieMetadata: [AVMetadataItem] = [identifierItem]
         movieMetadata.append(contentsOf: MediaMetadataWriter.videoArtistMetadataItems(author: author))
+        movieMetadata.append(contentsOf: MediaMetadataWriter.videoCaptionMetadataItems(author: author))
         writer.metadata = movieMetadata
 
         let metadataInput = try makeStillImageTimeInput()

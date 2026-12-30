@@ -51,7 +51,7 @@
 | TP-044 | REQ-ENDPOINT-MERGE | 功能 | `XHS_PATH`/`DOUYIN_PATH` 合并到 `XHS_API`/`DOUYIN_API` | 完整 endpoint URL 含路径；缺路径被拒绝；解析器不重复拼接 | `livehub-router/internal/config/config_test.go` / `parser/douyin_test.go` | 已覆盖 |
 | TP-045 | REQ-MACOS-WINDOW | 功能 | macOS 控制台默认打开窗口适配内容且右侧无滚动条 | 窗口尺寸按屏幕可用区域限制；紧凑布局放下默认内容；滚动条隐藏 | `livehub-macos/Sources/LiveHubMac/UI/AppWindowManager.swift` / `ConfigView.swift` | 已编译验证 |
 | TP-046 | REQ-REQUEST-LOG | 异常 | 401 鉴权失败与 dispatch 请求日志 | 打印 reason、请求头名称/Body 预览/Token 指纹，不打印明文 Token；非法 JSON 记录原始 Body | `livehub-router/internal/middleware/auth_test.go` / `handler_test.go` | 已覆盖 |
-| TP-047 | REQ-AUTHOR-META | 功能 | 上游作者名透传并写入媒体元数据 | XHS/dtK 多种 author 结构提取，XHS 上游缺字段时从分享页兜底提取笔记作者；图片写 IPTC Byline / TIFF Artist；视频写 QuickTime Artist；相册与本地保存一致 | `livehub-router/internal/parser/*_test.go` / `livehub-macos/Tests/LiveHubMacTests/MediaMetadataWriterTests.swift` | Go 测试通过；Swift 15 tests / 6 suites 通过 |
+| TP-047 | REQ-AUTHOR-META | 功能 | 上游作者名透传并写入媒体元数据 | XHS/dtK 多种 author 结构提取，XHS 上游缺字段时从分享页兜底提取笔记作者；图片写 IPTC Byline/Keywords/Caption + TIFF Artist；视频写 QuickTime Artist/Comment；macOS 27+ PhotoKit 写入相册关键词与说明 | `livehub-router/internal/parser/*_test.go` / `livehub-macos/Tests/LiveHubMacTests/MediaMetadataWriterTests.swift` | Go 测试通过；Swift 15 tests / 6 suites 通过 |
 | TP-048 | REQ-SHORTCUT-TEMPLATE | 安全 | iCloud 快捷指令模板脱敏检查与 README 收录 | 模板不含真实 Token/域名/内网地址；仅含占位示例与手动填写提示 | `README.md`（快捷指令模板链接） | 已检查并收录 |
 
 ## 覆盖维度自检

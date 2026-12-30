@@ -24,3 +24,9 @@
 - 修复：XHS 上游缺作者时兜底请求分享页 HTML，匹配笔记 user.nickName（避开评论者 nickname），失败不影响主解析；main.go 开启 FetchPageAuthor
 - 新增 TestXHSPageAuthorFallback / TestParseXHSAuthorFromHTMLPrefersNoteAuthor；五层测试 5/5 通过
 - 注意：修复尚未部署到生产 Router；iOS Photos 信息面板不展示作者字段，需导出原文件用 exiftool/mdls 验证
+
+## 相册关键词/说明写入验证
+- macOS 27+ PhotoKit：`PHAssetCreationRequest.caption = "作者：<author>"`，`addKeyword(author)`；图片/视频/Live Photo 相册保存均应用
+- 文件内嵌元数据：图片 IPTC Byline/Keywords/Caption + TIFF Artist；视频 QuickTime Artist + Comment；本地保存同样写入
+- 远端 Mac Release 编译成功；Swift 测试 15 tests / 6 suites 全部通过（含 IPTC Keywords/Caption 与 QuickTime Comment 断言）
+- 尚未安装到 /Applications；需重新打包安装 macOS App 后对新任务生效，旧照片不会自动回填

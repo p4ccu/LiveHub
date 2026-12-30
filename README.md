@@ -241,7 +241,7 @@ Authorization: Bearer <YOUR_SECRET_TOKEN>
 ```
 
 * **字段说明**：
-* `author`: 可选。上游解析出的作者昵称；macOS 端写入图片 `IPTC By-line`（同时设置 `EXIF/TIFF Artist`，部分容器会自动归并）和视频 `QuickTime Artist`（Live Photo 同时写入静帧与动态视频），相册入库和本地保存都会带上。
+* `author`: 可选。上游解析出的作者昵称；macOS 端写入图片 `IPTC By-line` + `IPTC Keywords` + `IPTC Caption`（同时设置 `EXIF/TIFF Artist`，部分容器会自动归并）和视频 `QuickTime Artist` + `Comment`（Live Photo 同时写入静帧与动态视频），相册入库和本地保存都会带上。macOS 27+ 通过 PhotoKit 额外把作者写入相册资源的**关键词**（作者名）和**说明**（`作者：xxx`），可在新版「照片」中按关键词/说明查找；旧系统仅保留文件内嵌元数据。
 * `type`: 枚举值，仅允许 `"live_photo"` | `"image"` | `"video"`。
 * `headers`: 可选。部分 CDN 防盗链需要特定的 `Referer` 或 `User-Agent`，macOS 下载器需透传此字典。
 * `save_to_photos`: 为 `true` 时通过 PhotoKit 写入系统相册；为 `false` 时仅保存至本地配置目录。

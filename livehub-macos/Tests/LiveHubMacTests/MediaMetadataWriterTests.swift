@@ -14,6 +14,12 @@ struct MediaMetadataWriterTests {
 
         #expect(tiff?[kCGImagePropertyTIFFArtist as String] as? String == "作者昵称")
         #expect(iptc?[kCGImagePropertyIPTCByline as String] as? String == "作者昵称")
+        #expect(stringValue(iptc?[kCGImagePropertyIPTCKeywords as String]) == "作者昵称")
+        #expect(iptc?[kCGImagePropertyIPTCCaptionAbstract as String] as? String == "作者：作者昵称")
+        let comment = MediaMetadataWriter.videoCaptionMetadataItems(author: "作者昵称")
+        #expect(comment.count == 1)
+        #expect(comment.first?.key as? String == "com.apple.quicktime.comment")
+        #expect(comment.first?.value as? String == "作者：作者昵称")
     }
 
     @Test func blankAuthorIsIgnored() {

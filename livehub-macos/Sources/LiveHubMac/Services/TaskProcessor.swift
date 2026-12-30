@@ -105,7 +105,11 @@ struct TaskProcessor: Sendable, TaskProcessing {
                     baseName: "\(baseName)-photo",
                     author: task.author
                 )
-                try await photoSaver.saveImage(at: photoFile, albumName: task.albumName)
+                try await photoSaver.saveImage(
+                    at: photoFile,
+                    albumName: task.albumName,
+                    author: task.author
+                )
             } else {
                 let annotatedFile = try liveMaker.imageWithMetadata(
                     file,
@@ -134,7 +138,11 @@ struct TaskProcessor: Sendable, TaskProcessing {
                 author: task.author
             )
             if task.saveToPhotos {
-                try await photoSaver.saveVideo(at: annotatedFile, albumName: task.albumName)
+                try await photoSaver.saveVideo(
+                    at: annotatedFile,
+                    albumName: task.albumName,
+                    author: task.author
+                )
             } else {
                 try FileNaming.move(annotatedFile, into: saveDirectory, preferredBaseName: baseName)
             }
@@ -172,7 +180,8 @@ struct TaskProcessor: Sendable, TaskProcessing {
                 try await photoSaver.saveLivePhoto(
                     imageURL: pair.image,
                     videoURL: pair.video,
-                    albumName: task.albumName
+                    albumName: task.albumName,
+                    author: task.author
                 )
             } else {
                 try FileNaming.movePair(

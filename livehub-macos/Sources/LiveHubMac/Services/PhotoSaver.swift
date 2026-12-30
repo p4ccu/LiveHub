@@ -10,7 +10,7 @@ private final class PhotoAlbumIdentifierBox: @unchecked Sendable {
 /// Writes downloaded media into the system Photos library through PhotoKit.
 /// An actor so concurrent tasks cannot race album creation or authorization.
 actor PhotoSaver {
-    func saveImage(at imageURL: URL, albumName: String) async throws {
+    func saveImage(at imageURL: URL, albumName: String, author: String = "") async throws {
         try await ensureAuthorization()
         let albumIdentifier = try await ensureAlbumIdentifier(named: albumName)
 
@@ -20,6 +20,7 @@ actor PhotoSaver {
                 let options = PHAssetResourceCreationOptions()
                 options.originalFilename = imageURL.lastPathComponent
                 request.addResource(with: .photo, fileURL: imageURL, options: options)
+                Self.applyAuthorMetadata(author, to: request)
                 Self.addToAlbum(request.placeholderForCreatedAsset, albumIdentifier: albumIdentifier)
             }
         } catch {
@@ -27,7 +28,7 @@ actor PhotoSaver {
         }
     }
 
-    func saveVideo(at videoURL: URL, albumName: String) async throws {
+    func saveVideo(at videoURL: URL, albumName: String, author: String = "") async throws {
         try await ensureAuthorization()
         let albumIdentifier = try await ensureAlbumIdentifier(named: albumName)
 
@@ -37,6 +38,7 @@ actor PhotoSaver {
                 let options = PHAssetResourceCreationOptions()
                 options.originalFilename = videoURL.lastPathComponent
                 request.addResource(with: .video, fileURL: videoURL, options: options)
+                Self.applyAuthorMetadata(author, to: request)
                 Self.addToAlbum(request.placeholderForCreatedAsset, albumIdentifier: albumIdentifier)
             }
         } catch {
@@ -44,7 +46,12 @@ actor PhotoSaver {
         }
     }
 
-    func saveLivePhoto(imageURL: URL, videoURL: URL, albumName: String) async throws {
+    func saveLivePhoto(
+        imageURL: URL,
+        videoURL: URL,
+        albumName: String,
+        author: String = ""
+    ) async throws {
         try await ensureAuthorization()
         let albumIdentifier = try await ensureAlbumIdentifier(named: albumName)
 
@@ -60,10 +67,25 @@ actor PhotoSaver {
                 videoOptions.originalFilename = videoURL.lastPathComponent
                 request.addResource(with: .pairedVideo, fileURL: videoURL, options: videoOptions)
 
+                Self.applyAuthorMetadata(author, to: request)
                 Self.addToAlbum(request.placeholderForCreatedAsset, albumIdentifier: albumIdentifier)
             }
         } catch {
             throw LiveHubError.photoLibraryFailure(error.localizedDescription)
+        }
+    }
+
+    /// Photos 27+ exposes a real caption and keyword field, which is what the
+    /// Photos app can display and search. Older systems keep the embedded
+    /// IPTC/QuickTime metadata only.
+    private static func applyAuthorMetadata(_ author: String, to request: PHAssetCreationRequest) {
+        let normalized = author.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else {
+            return
+        }
+        if #available(macOS 27.0, *) {
+            request.caption = "作者：\(normalized)"
+            request.addKeyword(normalized)
         }
     }
 
