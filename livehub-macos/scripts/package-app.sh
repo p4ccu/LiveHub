@@ -20,6 +20,8 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cp "$BIN_DIR/LiveHubMac" "$APP_DIR/Contents/MacOS/LiveHubMac"
 cp "$ROOT/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+cp "$ROOT/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+cp "$ROOT/Resources/logo.png" "$APP_DIR/Contents/Resources/logo.png"
 chmod +x "$APP_DIR/Contents/MacOS/LiveHubMac"
 
 # Ad-hoc signature keeps TCC happy on locally built apps.

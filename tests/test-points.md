@@ -44,6 +44,8 @@
 | TP-037 | REQ-SWIFT-UI | 功能 | 菜单栏 + SwiftUI 控制台；macOS 26+ Liquid Glass，旧系统 Material 回退 | macOS 真机 `package-app.sh release` 编译通过；控制台可配置并重启服务 | `livehub-macos/Sources/LiveHubMac/UI/*` / `LiveHubMacApp.swift` | 已编译验证，待界面人工验收 |
 | TP-038 | REQ-REMOTE-PKG | 功能 | 远程打包脚本读取 gitignored `.vscode/remote-macos.env`，生成 zip/dmg 并拉回 `dist/macos/` | 远端 `.build/dist` 产物正确；本地拉回成功；主机信息不入库 | `scripts/remote-macos-package.sh` / `.vscode/tasks.json` | 已手动验证 |
 | TP-039 | REQ-DOCKER-SPEED | 性能 | BuildKit cache mount + 测试文件排除 + `-buildvcs=false` | 热缓存构建 7s；dry-run 不改 `.env` | `Dockerfile` / `.dockerignore` / `build-and-push.*` | 已手动验证 |
+| TP-040 | REQ-BRAND | 功能 | Router 品牌资源 `/logo.svg` `/logo.png` `/favicon.ico` `/favicon.svg` 与 `/` 品牌页 | 200、Content-Type 正确、HTML 引用 Logo | `livehub-router/internal/handler/handler_test.go`（`TestBrandAssetsAndLandingPage`） | 已覆盖 |
+| TP-041 | REQ-BRAND | 功能 | macOS AppIcon 与 SwiftUI 控制台品牌 Logo；Docker/Unraid 图标 label | 构建产物含 `AppIcon.icns`/`logo.png`，控制台显示 Logo，Compose icon 指向仓库 Logo | `livehub-macos/Resources/*` / `UI/BrandLogo.swift` / `docker-compose.yml` | 已编译验证 |
 
 ## 覆盖维度自检
 - [x] 正向路径

@@ -50,17 +50,7 @@ struct ConfigView: View {
 
     private var header: some View {
         HStack(spacing: 16) {
-            Image(systemName: "sparkles.rectangle.stack.fill")
-                .font(.system(size: 32, weight: .semibold))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [.accentColor, .blue],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 62, height: 62)
-                .liveHubGlass(in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+            BrandLogo(size: 62)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("LiveHub")
