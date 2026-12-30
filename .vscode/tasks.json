@@ -61,6 +61,16 @@
       "options": { "cwd": "${workspaceFolder}/livehub-macos" },
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "macos-remote-package",
+      "detail": "通过 SSH 同步到 Mac，打包 zip + dmg，并拉回 dist/macos/",
+      "type": "shell",
+      "command": "./scripts/remote-macos-package.sh",
+      "args": ["--dmg"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
     }
   ]
 }

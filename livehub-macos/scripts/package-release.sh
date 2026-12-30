@@ -71,10 +71,17 @@ if [ "$MAKE_DMG" -eq 1 ]; then
     }
     DMG="$OUT_DIR/LiveHubMac-${SAFE_VERSION}.dmg"
     rm -f "$DMG"
+    STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/livehub-dmg.XXXXXX")"
+    cleanup_dmg() { rm -rf "$STAGE_DIR"; }
+    trap cleanup_dmg EXIT
+    ditto "$APP_DIR" "$STAGE_DIR/LiveHubMac.app"
+    ln -s /Applications "$STAGE_DIR/Applications"
     hdiutil create \
         -volname "LiveHubMac ${SAFE_VERSION}" \
-        -srcfolder "$APP_DIR" \
+        -srcfolder "$STAGE_DIR" \
         -ov -format UDZO "$DMG" >/dev/null
+    cleanup_dmg
+    trap - EXIT
     echo "Packaged DMG: $DMG"
 fi
 

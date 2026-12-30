@@ -22,6 +22,7 @@ MODE="build"
 while [ $# -gt 0 ]; do
     case "$1" in
         --check) MODE="check" ;;
+        --sync-only) MODE="sync" ;;
         -h|--help)
             sed -n '2,20p' "$0"
             exit 0
@@ -82,6 +83,11 @@ log "同步 ${ROOT}/livehub-macos -> ${TARGET}:${REMOTE_DIR}"
     cd "$ROOT"
     tar --exclude='livehub-macos/.build' --exclude='livehub-macos/.swiftpm' -czf - livehub-macos
 ) | ssh "${SSH_OPTS[@]}" "$TARGET" "mkdir -p $(printf '%q' "$REMOTE_PARENT") && tar -xzf - -C $(printf '%q' "$REMOTE_PARENT")"
+
+if [ "$MODE" = "sync" ]; then
+    log "源码已同步到 ${TARGET}:${REMOTE_DIR}"
+    exit 0
+fi
 
 log "在 Mac 上执行 package-app.sh release（Vapor 首次构建需联网拉取依赖）"
 ssh "${SSH_OPTS[@]}" "$TARGET" bash -s -- "$REMOTE_DIR" <<'REMOTE'

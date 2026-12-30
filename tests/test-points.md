@@ -40,6 +40,10 @@
 | TP-033 | REQ-SWIFT-NAMING | 边界 | 文件名清洗与实况成对命名去重 | 非法字符被替换；图片/视频共享同一无冲突 baseName | `livehub-macos/Tests/LiveHubMacTests/FileNamingTests.swift` | 已覆盖（macOS `swift test`） |
 | TP-034 | BUG-SWIFT-QUEUE | 回归 | 提交后立即查询不 404；FIFO 并发上限；注册表 500 条硬上限 | 状态立即存在；最大并发=2；淘汰最旧记录 | `livehub-macos/Tests/LiveHubMacTests/TaskQueueTests.swift` | 已覆盖（macOS `swift test`） |
 | TP-035 | REQ-SWIFT-ROBUST | 功能 | 优雅关闭、LiveMaker 偶数尺寸/音频参数、Downloader 清理/限额、PhotoSaver 相册标识 | 编译通过，任务链路逻辑正确 | `livehub-macos/Sources/LiveHubMac/**`（需 macOS 编译/真机任务验证） | 已编译验证，待真机任务验证 |
+| TP-036 | REQ-SWIFT-CONFIG | 边界 | 图形配置写入 config.json 0600；文件优先于环境变量；非法字段被拒绝 | 权限 0600；配置覆盖正确；非法值报错 | `livehub-macos/Tests/LiveHubMacTests/ConfigurationStoreTests.swift` | 已覆盖（macOS `swift test`） |
+| TP-037 | REQ-SWIFT-UI | 功能 | 菜单栏 + SwiftUI 控制台；macOS 26+ Liquid Glass，旧系统 Material 回退 | macOS 真机 `package-app.sh release` 编译通过；控制台可配置并重启服务 | `livehub-macos/Sources/LiveHubMac/UI/*` / `LiveHubMacApp.swift` | 已编译验证，待界面人工验收 |
+| TP-038 | REQ-REMOTE-PKG | 功能 | 远程打包脚本读取 gitignored `.vscode/remote-macos.env`，生成 zip/dmg 并拉回 `dist/macos/` | 远端 `.build/dist` 产物正确；本地拉回成功；主机信息不入库 | `scripts/remote-macos-package.sh` / `.vscode/tasks.json` | 已手动验证 |
+| TP-039 | REQ-DOCKER-SPEED | 性能 | BuildKit cache mount + 测试文件排除 + `-buildvcs=false` | 热缓存构建 7s；dry-run 不改 `.env` | `Dockerfile` / `.dockerignore` / `build-and-push.*` | 已手动验证 |
 
 ## 覆盖维度自检
 - [x] 正向路径

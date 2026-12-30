@@ -34,6 +34,9 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+# Remote macOS task settings contain host/user; keep them local only.
+.vscode/remote-macos.env
+dist/
 
 # Local secrets and build output
 livehub-router/config.yaml

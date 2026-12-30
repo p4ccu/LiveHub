@@ -25,6 +25,11 @@
       "label": "$(beaker) macOS Tests",
       "task": "macos-test",
       "tooltip": "在 macOS 上运行 livehub-macos Swift 单元测试"
+    },
+    {
+      "label": "$(cloud) Remote Package",
+      "task": "macos-remote-package",
+      "tooltip": "通过 SSH 在 Mac 上打包 zip + dmg 并拉回 dist/macos/"
     }
   ]
 }

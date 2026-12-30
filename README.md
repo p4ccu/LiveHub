@@ -145,6 +145,7 @@ LiveHub/
 ├── .githooks/pre-commit         # Dockerfile/hadolint 提交门禁（make hooks 启用）
 ├── scripts/run-router-local.sh  # 用 .env 在宿主机直接跑 Router
 ├── scripts/remote-macos-build.sh # SSH 同步 livehub-macos 到 Mac 并远程编译
+├── scripts/remote-macos-package.sh # SSH 远程打包 zip/dmg 并拉回 dist/macos/
 ├── scripts/run-tests.sh         # 五层测试闭环 + tests/test-report.md
 ├── scripts/test-backend.sh      # Go 后端静态/单元/功能/回归入口
 ├── tests/test-points.md         # 测试点矩阵
@@ -405,6 +406,7 @@ cd livehub-macos
 
 > 仅 `swift build -c release` 得到的裸二进制没有 Info.plist，macOS 无法向用户展示照片权限说明，PhotoKit 入库会被拒绝。开发调试也必须通过 `.app` 或已嵌入 Info.plist 的可执行文件运行。
 > `package-release.sh` 当前使用 ad-hoc 签名，适合本机/内部分发；公开分发需用 Developer ID Application 签名并 notarize（证书和凭据不要提交到仓库）。
+> **DMG 与 ZIP**：DMG 更适合人工下载安装（内部带 `Applications` 快捷方式，拖入即安装）；ZIP 体积略小、适合自动化/脚本分发。推荐发布同时保留 zip + dmg（`--dmg` 已同时生成两者）。
 
 2. 配置环境变量并启动（前台调试）：
 
@@ -427,6 +429,21 @@ export LIVEHUB_SAVE_DIR="$HOME/Library/Application Support/LiveHub/downloads"
 | `LIVEHUB_MAX_CONCURRENCY` | `2` | 否 | 同时处理的任务数（FIFO 队列严格上限） |
 | `LIVEHUB_DOWNLOAD_TIMEOUT` | `120` | 否 | 单文件下载超时（秒） |
 | `LIVEHUB_MAX_DOWNLOAD_MB` | `512` | 否 | 单文件最大下载体积（MB），超限拒绝并清理临时文件 |
+
+> **配置优先级**：`~/Library/Application Support/LiveHub/config.json`（由图形控制台写入，权限 `0600`）优先于 launchd/环境变量；不存在该文件时沿用环境变量默认值。控制台保存后会自动重启内置 Vapor 服务。
+
+### 图形化配置（菜单栏应用 + Liquid Glass）
+
+`LiveHubMac.app` 以菜单栏常驻应用（`LSUIElement`）运行，启动时不弹窗；可通过：
+
+- 点击菜单栏 **LiveHub** 图标 → **打开 LiveHub 控制台…**；
+- 或再次双击 `LiveHubMac.app` 打开控制台窗口。
+
+控制台支持配置：监听地址、服务端口、访问令牌、保存目录（含目录选择器）、最大并发、下载超时、单文件上限；显示内置服务状态并提供「保存并应用」「恢复当前配置」「打开保存目录/日志目录」。
+
+- 界面使用原生 SwiftUI；macOS 26+ 使用 Liquid Glass（`glassEffect`、`GlassEffectContainer`、`.glassProminent`/`.glass` 按钮），macOS 13–25 自动回退 `ultraThinMaterial`。
+- 配置写入 `~/Library/Application Support/LiveHub/config.json`（`0600`），不修改 `.env`；服务重启后生效。
+- 日志仍写入 `~/Library/Logs/LiveHub/livehub-macos.log` / `.err.log`。
 
 3. **授予相册权限**：首次触发入库时，macOS 会弹窗请求访问「照片」权限，请点击**允许**并选择**完整访问权限**（创建相册、写入 Live Photo 需要读写权限；也可在 `系统设置 -> 隐私与安全性 -> 照片` 中手动授权）。
 4. **后台常驻（可选）**：
@@ -502,6 +519,18 @@ MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> make macos-remote-build
 MACOS_HOST=<MAC_IP> MACOS_USER=<MAC_USER> ./scripts/remote-macos-build.sh
 ```
 
+远程发布打包（同步源码 → Mac 上生成 zip + dmg → 拉回本地 `dist/macos/`）：
+
+```bash
+# 主机信息读取 .vscode/remote-macos.env（已 gitignore），格式见 remote-macos.env.example
+./scripts/remote-macos-package.sh --dmg
+# 可选：--zip-only 只生成 zip；--no-fetch 不拉回本地
+```
+
+- 远端产物位置：`~/Tools/livehub-macos/.build/dist/LiveHubMac-<版本>.zip` / `.dmg`（默认远端目录 `~/Tools/livehub-macos`）
+- 本地拉回位置：`dist/macos/`（已 gitignore）
+- 本地文件 `.vscode/remote-macos.env` 包含主机/用户名，已加入 `.gitignore`，不要提交真实值
+
 6. 编译完成后，在 Mac 的图形登录会话中安装并启动（`.env` 不会自动同步到 Mac，需自行安全传输或创建远端 `~/Tools/.env`）：
 
 ```bash
@@ -563,7 +592,7 @@ cp .env.example .env
 ```
 
 - Windows 使用 `build-and-push.bat`；PowerShell 使用 `build-and-push.ps1`。
-- VS Code 的 Task Buttons 提供 **Build & Push / Build Only / Dry Run / macOS Package / macOS Tests** 按钮（`.vscode/settings.json`）；需在扩展市场安装 **Task Buttons** 扩展（设置键 `VsCodeTaskButtons.*`）并重载窗口，未安装时可用 `Terminal -> Run Task` 运行同名任务。
+- VS Code 的 Task Buttons 提供 **Build & Push / Build Only / Dry Run / macOS Package / macOS Tests / Remote Package** 按钮（`.vscode/settings.json`）；需在扩展市场安装 **Task Buttons** 扩展（设置键 `VsCodeTaskButtons.*`）并重载窗口，未安装时可用 `Terminal -> Run Task` 运行同名任务。远程打包任务使用本地 `.vscode/remote-macos.env`（已 gitignore，示例见 `.vscode/remote-macos.env.example`）保存主机/用户信息，不把真实 IP 或用户名写入仓库。
 - 只有两个标签都 push 成功后才回写 `.env` 的 `VERSION`；`--dry-run` / `--no-push` 永不回写。
 - 多架构：`PLATFORM=linux/amd64,linux/arm64` 时脚本自动使用 `docker buildx build --push`（需 buildx + QEMU/binfmt）。
 - Docker 提速：构建脚本强制 `DOCKER_BUILDKIT=1`，Dockerfile 使用 Go module/build cache mount 与依赖优先 COPY；`.dockerignore` 排除 `livehub-macos/`、测试文件和本地配置，改测试不会击穿镜像层缓存。首次构建仍需拉取基础镜像和 Go 依赖，后续增量构建明显更快；如网络访问官方 GOPROXY 慢，可对 Dockerfile 传入 `--build-arg GOPROXY=https://goproxy.cn,direct`（或在 CI 中设置）。
