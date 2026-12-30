@@ -60,7 +60,7 @@ func TestLoadEnvironmentOnly(t *testing.T) {
 
 func TestLoadRejectsBareHostURLsWithClearError(t *testing.T) {
 	setRequiredEnv(t)
-	t.Setenv("LIVEHUB_XHS_API", "192.168.0.145:7776")
+	t.Setenv("LIVEHUB_XHS_API", "192.0.2.145:7776")
 
 	_, err := Load("")
 	if err == nil {
