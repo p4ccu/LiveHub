@@ -6,6 +6,16 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+/// The export session is only used by the completion handler of the same
+/// export operation; the box keeps the closure Sendable-clean on Swift 5.9.
+private final class AVAssetExportSessionBox: @unchecked Sendable {
+    let session: AVAssetExportSession
+
+    init(_ session: AVAssetExportSession) {
+        self.session = session
+    }
+}
+
 /// Builds an Apple Live Photo from a still image and a motion video.
 ///
 /// Apple pairs the two resources through a shared content identifier:
@@ -187,21 +197,24 @@ struct LiveMaker: Sendable {
             throw LiveHubError.videoProcessing("视频导出不支持目标格式 \(fileExtension)")
         }
 
-        var metadata = asset.metadata.filter { !MediaMetadataWriter.isArtistMetadata($0) }
+        let existingMetadata = try await asset.load(.metadata)
+        var metadata = existingMetadata.filter { !MediaMetadataWriter.isArtistMetadata($0) }
         metadata.append(contentsOf: MediaMetadataWriter.videoArtistMetadataItems(author: normalizedAuthor))
         session.outputURL = destination
         session.outputFileType = fileType
         session.metadata = metadata
 
+        let sessionBox = AVAssetExportSessionBox(session)
         do {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 session.exportAsynchronously {
-                    switch session.status {
+                    let exportSession = sessionBox.session
+                    switch exportSession.status {
                     case .completed:
                         continuation.resume()
                     case .failed:
                         continuation.resume(throwing: LiveHubError.videoProcessing(
-                            session.error?.localizedDescription ?? "导出视频失败"
+                            exportSession.error?.localizedDescription ?? "导出视频失败"
                         ))
                     case .cancelled:
                         continuation.resume(throwing: LiveHubError.videoProcessing("视频导出已取消"))
@@ -315,35 +328,53 @@ struct LiveMaker: Sendable {
         assetIdentifier: String,
         author: String = ""
     ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try Self.remuxSynchronously(
-                        sourceURL: sourceURL,
-                        destinationURL: destinationURL,
-                        assetIdentifier: assetIdentifier,
-                        author: author
-                    )
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
+        let asset = AVURLAsset(url: sourceURL)
+        let videoTracks = try await asset.loadTracks(withMediaType: .video)
+        guard let videoTrack = videoTracks.first else {
+            throw LiveHubError.videoProcessing("视频里没有视频轨")
+        }
+        let audioTracks = try await asset.loadTracks(withMediaType: .audio)
+        let audioTrack = audioTracks.first
+        let duration = try await asset.load(.duration)
+        let naturalSize = try await videoTrack.load(.naturalSize)
+        let preferredTransform = try await videoTrack.load(.preferredTransform)
+
+        try Self.remuxSynchronously(
+            asset: asset,
+            videoTrack: videoTrack,
+            audioTrack: audioTrack,
+            duration: duration,
+            naturalSize: naturalSize,
+            preferredTransform: preferredTransform,
+            destinationURL: destinationURL,
+            assetIdentifier: assetIdentifier,
+            author: author
+        )
+
+        // Fail early if the required video/metadata tracks were not written.
+        let written = AVURLAsset(url: destinationURL)
+        let writtenVideoTracks = try await written.loadTracks(withMediaType: .video)
+        guard !writtenVideoTracks.isEmpty else {
+            throw LiveHubError.videoProcessing("重写后的 MOV 没有视频轨")
+        }
+        let writtenMetadataTracks = try await written.loadTracks(withMediaType: .metadata)
+        guard !writtenMetadataTracks.isEmpty else {
+            throw LiveHubError.videoProcessing("重写后的 MOV 没有 still-image-time 元数据轨")
         }
     }
 
     private static func remuxSynchronously(
-        sourceURL: URL,
+        asset: AVURLAsset,
+        videoTrack: AVAssetTrack,
+        audioTrack: AVAssetTrack?,
+        duration: CMTime,
+        naturalSize: CGSize,
+        preferredTransform: CGAffineTransform,
         destinationURL: URL,
         assetIdentifier: String,
         author: String = ""
     ) throws {
-        let asset = AVURLAsset(url: sourceURL)
-        guard let videoTrack = asset.tracks(withMediaType: .video).first else {
-            throw LiveHubError.videoProcessing("视频里没有视频轨")
-        }
-
-        let durationSeconds = CMTimeGetSeconds(asset.duration)
+        let durationSeconds = CMTimeGetSeconds(duration)
         let effectiveSeconds = min(
             (durationSeconds.isFinite && durationSeconds > 0) ? durationSeconds : 1.5,
             3.0
@@ -371,10 +402,10 @@ struct LiveMaker: Sendable {
         // Passthrough is unreliable on macOS. Decode to BGRA and re-encode
         // H.264, which is what Photos accepts for a paired video. H.264 requires
         // even dimensions (at least 2 pixels) or encoding fails.
-        let pixelWidth = Self.evenDimension(videoTrack.naturalSize.width)
-        let pixelHeight = Self.evenDimension(videoTrack.naturalSize.height)
+        let pixelWidth = Self.evenDimension(naturalSize.width)
+        let pixelHeight = Self.evenDimension(naturalSize.height)
         guard pixelWidth > 0, pixelHeight > 0 else {
-            throw LiveHubError.videoProcessing("视频尺寸异常: \(videoTrack.naturalSize)")
+            throw LiveHubError.videoProcessing("视频尺寸异常: \(naturalSize)")
         }
 
         let videoOutput = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
@@ -395,7 +426,7 @@ struct LiveMaker: Sendable {
             ]
         ])
         videoInput.expectsMediaDataInRealTime = false
-        videoInput.transform = videoTrack.preferredTransform
+        videoInput.transform = preferredTransform
         guard writer.canAdd(videoInput) else {
             throw LiveHubError.videoProcessing("无法添加视频写入输入")
         }
@@ -407,7 +438,7 @@ struct LiveMaker: Sendable {
 
         // Preserve the source audio track when present (XHS web Live Photo
         // motion is usually silent, so this is often skipped).
-        if let audioTrack = asset.tracks(withMediaType: .audio).first {
+        if let audioTrack {
             // The reader and writer MUST agree on sample rate and channel count.
             // Douyin Live Photo audio is usually 48 kHz stereo; explicitly
             // downmixing to the same 44.1 kHz stereo format on both sides avoids
@@ -535,15 +566,6 @@ struct LiveMaker: Sendable {
             throw LiveHubError.videoProcessing(
                 writer.error?.localizedDescription ?? "封装 MOV 失败"
             )
-        }
-
-        // Fail early if the required metadata track was not written.
-        let written = AVURLAsset(url: destinationURL)
-        guard !written.tracks(withMediaType: .video).isEmpty else {
-            throw LiveHubError.videoProcessing("重写后的 MOV 没有视频轨")
-        }
-        guard !written.tracks(withMediaType: .metadata).isEmpty else {
-            throw LiveHubError.videoProcessing("重写后的 MOV 没有 still-image-time 元数据轨")
         }
     }
 

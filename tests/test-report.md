@@ -26,3 +26,9 @@
 ## 快捷指令模板脱敏检查
 - 下载并解析 iCloud 模板（Livehub 媒体下载）内容：无真实 Token、Cookie、API Key、域名或内网地址；仅包含「请填写Livehub接口地址 / 服务通信密钥」提示与注释中的示例占位地址
 - 模板未包含真实密钥；已在 README「第三步：配置 iOS 快捷指令」加入链接和导入后替换说明
+
+## macOS 编译警告清理
+- 将 LiveMaker 的 `tracks(withMediaType:)` / `asset.duration` / `track.naturalSize` / `preferredTransform` / `asset.metadata` 迁移到 macOS 13 async `loadTracks(...)` 与 `load(...)` API
+- 使用 Sendable box 包装 `AVAssetExportSession`，消除 Swift 并发捕获警告
+- 远端 Mac Release 构建：LiveMaker 0 warning；Swift 测试 15 tests / 6 suites 通过
+- 剩余提示仅为 Command Line Tools 链接路径与 Testing.framework 版本环境提示，以及打包时 Apple 的 hdiutil 弃用提示，不属于项目代码警告
