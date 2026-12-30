@@ -17,6 +17,9 @@
 # =====================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
+# BuildKit enables Dockerfile cache mounts (Go module/build caches).
+export DOCKER_BUILDKIT=1
+export COMPOSE_DOCKER_CLI_BUILD=1
 
 ENV_FILE=".env"
 PUSH=1

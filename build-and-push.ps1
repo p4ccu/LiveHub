@@ -5,6 +5,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+$env:DOCKER_BUILDKIT = '1'
+$env:COMPOSE_DOCKER_CLI_BUILD = '1'
 
 function Die([string]$m) { Write-Host "[error] $m" -ForegroundColor Red; exit 1 }
 

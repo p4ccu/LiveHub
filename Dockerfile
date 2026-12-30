@@ -9,6 +9,10 @@ ARG RUNTIME_IMAGE=alpine:3.20.3@sha256:1e42bbe2508154c9126d48c2b8a75420c3544343b
 
 FROM ${BASE_IMAGE} AS build
 
+ARG GOPROXY=https://proxy.golang.org,direct
+ENV GOTOOLCHAIN=local \
+    GOPROXY=${GOPROXY}
+
 WORKDIR /src
 
 # Dependency layer first (cache-friendly).
@@ -24,6 +28,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux go build \
       -trimpath \
+      -buildvcs=false \
       -ldflags="-s -w -X main.version=${APP_VERSION}" \
       -o /out/livehub-router \
       ./cmd/server

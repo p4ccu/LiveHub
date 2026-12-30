@@ -7,6 +7,8 @@ REM 退出码: 0 成功 ｜ 1 失败或状态不确定 ｜ 2 参数错误
 REM =====================================================================
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
+set "DOCKER_BUILDKIT=1"
+set "COMPOSE_DOCKER_CLI_BUILD=1"
 
 set "ENV_FILE=.env"
 set "PUSH=1"
