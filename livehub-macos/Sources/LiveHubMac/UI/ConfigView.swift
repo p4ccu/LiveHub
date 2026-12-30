@@ -1,10 +1,12 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Native SwiftUI control console for configuring the local LiveHub agent.
 /// Uses Liquid Glass on macOS 26+ with an ultra-thin material fallback.
 struct ConfigView: View {
     @ObservedObject var service: ServiceController
+    @ObservedObject private var logStore = AppLogStore.shared
     @StateObject private var model = ConfigViewModel()
 
     init(service: ServiceController) {
@@ -14,27 +16,37 @@ struct ConfigView: View {
     var body: some View {
         ZStack {
             background
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 12) {
-                    header
-                    cards
-                    if let loadError = model.loadError {
-                        notice(loadError, systemImage: "exclamationmark.triangle.fill", color: .orange)
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                HStack(alignment: .top, spacing: 14) {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            cards
+                            if let loadError = model.loadError {
+                                notice(loadError, systemImage: "exclamationmark.triangle.fill", color: .orange)
+                            }
+                            if let saveError = model.saveError {
+                                notice(saveError, systemImage: "xmark.octagon.fill", color: .red)
+                            }
+                            if let saveMessage = model.saveMessage {
+                                notice(saveMessage, systemImage: "checkmark.circle.fill", color: .green)
+                            }
+                            footer
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    if let saveError = model.saveError {
-                        notice(saveError, systemImage: "xmark.octagon.fill", color: .red)
-                    }
-                    if let saveMessage = model.saveMessage {
-                        notice(saveMessage, systemImage: "checkmark.circle.fill", color: .green)
-                    }
-                    footer
+                    .scrollIndicators(.never)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                    logPanel
+                        .frame(width: 286)
+                        .frame(maxHeight: .infinity, alignment: .topLeading)
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .scrollIndicators(.never)
+            .padding(18)
         }
-        .frame(minWidth: 720, minHeight: 620)
+        .frame(minWidth: 920, minHeight: 620)
         .onAppear { model.loadDraft() }
     }
 
@@ -132,7 +144,7 @@ struct ConfigView: View {
                     .frame(width: 220)
             }
             fieldRow("服务端口", hint: "Router 的 LIVEHUB_MACOS_ENDPOINT 使用此端口") {
-                TextField("9090", value: $model.draft.port, format: .number)
+                TextField("9090", value: $model.draft.port, format: .number.grouping(.never))
                     .liveHubField()
                     .frame(width: 120)
             }
@@ -189,6 +201,85 @@ struct ConfigView: View {
                 }
                 .frame(width: 180)
             }
+        }
+    }
+
+    private var logPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Label("服务日志", systemImage: "list.bullet.rectangle")
+                    .font(.headline)
+                Spacer()
+                Text("\(logStore.entries.count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Button { logStore.clear() } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .help("清空日志")
+            }
+            Divider()
+            if logStore.entries.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "text.alignleft")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                    Text("暂无日志")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(alignment: .leading, spacing: 6) {
+                            ForEach(logStore.entries) { entry in
+                                logRow(entry).id(entry.id)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .scrollIndicators(.never)
+                    .onReceive(logStore.$entries) { entries in
+                        guard let last = entries.last else { return }
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            proxy.scrollTo(last.id, anchor: .bottom)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .liveHubGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func logRow(_ entry: AppLogEntry) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Circle()
+                .fill(logColor(entry.level))
+                .frame(width: 6, height: 6)
+                .padding(.top, 4)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.message)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.primary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(entry.date.formatted(date: .omitted, time: .standard))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func logColor(_ level: String) -> Color {
+        switch level {
+        case "error": return .red
+        case "warn": return .orange
+        default: return .accentColor
         }
     }
 

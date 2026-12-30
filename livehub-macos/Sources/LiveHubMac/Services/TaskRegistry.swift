@@ -38,6 +38,11 @@ actor TaskRegistry {
         snapshots[taskID]
     }
 
+    func allSnapshots(limit: Int = 100) -> [TaskSnapshot] {
+        let sorted = snapshots.values.sorted { $0.updatedAt > $1.updatedAt }
+        return Array(sorted.prefix(max(0, limit)))
+    }
+
     func count() -> Int {
         snapshots.count
     }

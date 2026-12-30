@@ -23,25 +23,43 @@ final class AppWindowManager {
             let fittedSize = Self.fittedContentSize()
             panel.setContentSize(fittedSize)
             panel.minSize = NSSize(
-                width: min(720, fittedSize.width),
+                width: min(920, fittedSize.width),
                 height: min(620, fittedSize.height)
             )
-            panel.center()
+            centerOnScreen(panel)
             window = panel
+        }
+        if let window {
+            centerOnScreen(window)
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
 
-    /// Default content size that fits the compact console without a scrollbar,
-    /// clamped to the current screen so small displays stay usable.
+    /// Centers the console on the active screen's visible area every time it
+    /// opens, accounting for menu bar and Dock.
+    private func centerOnScreen(_ panel: NSWindow) {
+        guard let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else {
+            panel.center()
+            return
+        }
+        let size = panel.frame.size
+        let origin = NSPoint(
+            x: visible.midX - size.width / 2,
+            y: visible.midY - size.height / 2
+        )
+        panel.setFrameOrigin(origin)
+    }
+
+    /// Default content size that fits the console plus its right-side log
+    /// column without a scrollbar, clamped to the current screen.
     private static func fittedContentSize() -> NSSize {
-        let preferred = NSSize(width: 800, height: 740)
+        let preferred = NSSize(width: 1120, height: 760)
         guard let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else {
             return preferred
         }
         return NSSize(
-            width: min(preferred.width, max(720, visible.width - 40)),
+            width: min(preferred.width, max(900, visible.width - 40)),
             height: min(preferred.height, max(620, visible.height - 60))
         )
     }

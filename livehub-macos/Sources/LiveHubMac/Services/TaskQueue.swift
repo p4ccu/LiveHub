@@ -20,6 +20,7 @@ actor TaskQueue {
     func submit(_ task: ValidatedTask) async {
         await registry.markQueued(task.taskID)
         pending.append(task)
+        AppLog.info("任务排队：\(task.taskID) platform=\(task.platform) author=\(task.author)")
         drain()
     }
 
@@ -31,11 +32,14 @@ actor TaskQueue {
             let registry = self.registry
             Task.detached(priority: .utility) { [weak self] in
                 await registry.markRunning(task.taskID)
+                AppLog.info("任务开始：\(task.taskID)")
                 do {
                     try await processor.process(task)
                     await registry.markSucceeded(task.taskID)
+                    AppLog.info("任务成功：\(task.taskID)")
                 } catch {
                     await registry.markFailed(task.taskID, message: error.localizedDescription)
+                    AppLog.error("任务失败：\(task.taskID)：\(error.localizedDescription)")
                 }
                 await self?.workerFinished()
             }

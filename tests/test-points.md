@@ -53,6 +53,7 @@
 | TP-046 | REQ-REQUEST-LOG | 异常 | 401 鉴权失败与 dispatch 请求日志 | 打印 reason、请求头名称/Body 预览/Token 指纹，不打印明文 Token；非法 JSON 记录原始 Body | `livehub-router/internal/middleware/auth_test.go` / `handler_test.go` | 已覆盖 |
 | TP-047 | REQ-AUTHOR-META | 功能 | 上游作者名透传并写入媒体元数据 | XHS/dtK 多种 author 结构提取，XHS 上游缺字段时从分享页兜底提取笔记作者；图片写 IPTC Byline/Keywords/Caption + TIFF Artist；视频写 QuickTime Artist/Comment；macOS 27+ PhotoKit 写入相册关键词与说明 | `livehub-router/internal/parser/*_test.go` / `livehub-macos/Tests/LiveHubMacTests/MediaMetadataWriterTests.swift` | Go 测试通过；Swift 15 tests / 6 suites 通过 |
 | TP-048 | REQ-SHORTCUT-TEMPLATE | 安全 | iCloud 快捷指令模板脱敏检查与 README 收录 | 模板不含真实 Token/域名/内网地址；仅含占位示例与手动填写提示 | `README.md`（快捷指令模板链接） | 已检查并收录 |
+| TP-049 | REQ-MACOS-ADMIN | 功能 | macOS Web 管理页、原生 UI 居中与右侧日志列、端口无千分位逗号 | `/` 提供管理页，`/api/v1/admin/*` Bearer 鉴权；原生窗口每次打开居中；右侧显示最近 500 条日志；端口显示 `11007` 而非 `11,007` | `WebAdmin.swift` / `Routes.swift` / `ConfigView.swift` / `AppWindowManager.swift` / `AppLogStore.swift` | Swift 编译与 18 tests / 7 suites 通过；JS 语法检查通过 |
 
 ## 覆盖维度自检
 - [x] 正向路径

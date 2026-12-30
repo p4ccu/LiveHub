@@ -1,7 +1,7 @@
 # 测试执行报告
 
-- 时间：2026-12-31 01:19:27
-- 分支/提交：main @ dc490ec
+- 时间：2026-12-31 01:50:38
+- 分支/提交：main @ be81c7b
 
 | 层 | 命令 | 结果 | 耗时 | 备注 |
 |---|---|---|---|---|
@@ -18,15 +18,8 @@
 ## 剩余风险
 - 无（五层均实际执行）
 
-## 作者元数据问题排查（生产只读检查）
-- 生产 Router 日志：XHS 任务 author=""，原因为 xhs_pic_download 响应仅返回 picUrlArray/items，不含作者字段；Douyin 任务 author=7753天天😽 已成功提取并分发
-- macOS：/Applications/LiveHubMac.app 已包含 author 元数据代码（二进制含 com.apple.quicktime.artist / videoWithAuthorMetadata）；XHS 与 Douyin 两个任务状态均为 succeeded
-- 修复：XHS 上游缺作者时兜底请求分享页 HTML，匹配笔记 user.nickName（避开评论者 nickname），失败不影响主解析；main.go 开启 FetchPageAuthor
-- 新增 TestXHSPageAuthorFallback / TestParseXHSAuthorFromHTMLPrefersNoteAuthor；五层测试 5/5 通过
-- 注意：修复尚未部署到生产 Router；iOS Photos 信息面板不展示作者字段，需导出原文件用 exiftool/mdls 验证
-
-## 相册关键词/说明写入验证
-- macOS 27+ PhotoKit：`PHAssetCreationRequest.caption = "作者：<author>"`，`addKeyword(author)`；图片/视频/Live Photo 相册保存均应用
-- 文件内嵌元数据：图片 IPTC Byline/Keywords/Caption + TIFF Artist；视频 QuickTime Artist + Comment；本地保存同样写入
-- 远端 Mac Release 编译成功；Swift 测试 15 tests / 6 suites 全部通过（含 IPTC Keywords/Caption 与 QuickTime Comment 断言）
-- 尚未安装到 /Applications；需重新打包安装 macOS App 后对新任务生效，旧照片不会自动回填
+## macOS Web 管理页 / UI 改造验证
+- Web 管理页：`GET /` 与 `/admin` 返回内嵌 HTML；`/api/v1/admin/status|config|logs|tasks` 均在 Bearer 鉴权下；配置保存写入 config.json 后延迟重启服务
+- SwiftUI 控制台：窗口每次打开按屏幕 visibleFrame 居中；右侧新增服务日志列（最近 500 条，自动滚动、可清空）；服务/队列/任务/媒体事件写入 AppLogStore
+- 端口输入使用 `.number.grouping(.never)`，Web 页使用 `String(port)`，显示 `11007` 而非 `11,007`
+- 远端 Mac Release 构建成功（LiveHubMac 项目代码无警告）；Swift 测试 18 tests / 7 suites 通过；Web 管理页 JS `node --check` 通过；Go 五层测试 5/5 通过

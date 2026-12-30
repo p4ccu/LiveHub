@@ -58,6 +58,7 @@ struct TaskProcessor: Sendable, TaskProcessing {
                     "index": .stringConvertible(index + 1),
                     "error": .string(error.localizedDescription)
                 ])
+                AppLog.error("媒体处理失败：\(task.taskID) #\(index + 1) \(error.localizedDescription)")
                 failures.append("#\(index + 1) \(error.localizedDescription)")
             }
         }
@@ -75,6 +76,7 @@ struct TaskProcessor: Sendable, TaskProcessing {
             "items": .stringConvertible(task.items.count),
             "save_to_photos": .stringConvertible(task.saveToPhotos)
         ])
+        AppLog.info("媒体已保存：\(task.taskID) items=\(task.items.count) author=\(task.author)")
     }
 
     private func process(

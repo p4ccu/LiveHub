@@ -441,6 +441,10 @@ export LIVEHUB_SAVE_DIR="$HOME/Library/Application Support/LiveHub/downloads"
 
 ### 图形化配置（菜单栏应用 + Liquid Glass）
 
+- 打开控制台窗口时自动在屏幕可用区域居中；右侧显示服务日志列（服务启停、任务排队/开始/成功/失败、媒体处理异常等最近 500 条）。
+- macOS 服务同时提供简单 Web 管理页：`http://<MAC_IP>:<LIVEHUB_PORT>/`（或 `/admin`）。页面输入 `LIVEHUB_AUTH_TOKEN` 后可以查看服务状态、修改配置并重启服务、查看最近任务和服务日志；令牌只保存在浏览器 `sessionStorage`，管理 API 位于 `/api/v1/admin/*` 且强制 Bearer 鉴权。
+- 端口在原生控制台与 Web 管理页均按十进制原样显示（例如 `11007`，不会显示 `11,007`）。
+
 `LiveHubMac.app` 以菜单栏常驻应用（`LSUIElement`）运行，启动时不弹窗；可通过：
 
 - 点击菜单栏 **LiveHub** 图标 → **打开 LiveHub 控制台…**；
