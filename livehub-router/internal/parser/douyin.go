@@ -14,14 +14,19 @@ import (
 	"github.com/p4ccu/LiveHub/livehub-router/internal/model"
 )
 
+const defaultDouyinWaitSeconds = 10
+
 // DouyinOptions configures the Evil0ctal/Douyin_TikTok_Download_API adapter.
 type DouyinOptions struct {
 	BaseURL string
 	Path    string
 	APIKey  string
 	Minimal bool
-	// WaitSeconds is the dtk 5.x long-poll window; 0 uses a safe default.
-	WaitSeconds int
+	// WaitSeconds is the dtk 5.x long-poll window. An unset zero value (with
+	// WaitSecondsSet=false) uses a safe default; WaitSecondsSet=true preserves an
+	// explicit wait=0 so callers can avoid long-polling.
+	WaitSeconds    int
+	WaitSecondsSet bool
 	// IncludeRaw asks dtk 5.x for the untouched aweme payload (Live Photo
 	// motion URLs live there).
 	IncludeRaw bool
@@ -54,8 +59,11 @@ func NewDouyin(opts DouyinOptions) (*Douyin, error) {
 		client = http.DefaultClient
 	}
 	waitSeconds := opts.WaitSeconds
-	if waitSeconds <= 0 {
-		waitSeconds = 10
+	if waitSeconds == 0 && !opts.WaitSecondsSet {
+		waitSeconds = defaultDouyinWaitSeconds
+	}
+	if waitSeconds < 0 {
+		waitSeconds = 0
 	}
 	return &Douyin{
 		endpoint:    endpoint,
@@ -212,7 +220,8 @@ func (p *Douyin) waitForTask(ctx context.Context, taskID string) (map[string]any
 		if data == nil {
 			return nil, fmt.Errorf("douyin parser: task %s returned no data", taskID)
 		}
-		switch strings.ToLower(firstString(data, "state")) {
+		state := strings.ToLower(firstString(data, "state"))
+		switch state {
 		case "done":
 			result := mapValue(data, "data")
 			if result == nil {
@@ -225,6 +234,13 @@ func (p *Douyin) waitForTask(ctx context.Context, taskID string) (map[string]any
 					firstString(taskError, "message", "code"))
 			}
 			return nil, fmt.Errorf("douyin parser: task %s failed", taskID)
+		case "canceled", "cancelled", "timeout", "expired":
+			if taskError := mapValue(data, "error"); taskError != nil {
+				if message := firstString(taskError, "message", "code"); message != "" {
+					return nil, fmt.Errorf("douyin parser: task %s %s: %s", taskID, state, message)
+				}
+			}
+			return nil, fmt.Errorf("douyin parser: task %s ended with state %s", taskID, state)
 		}
 
 		select {

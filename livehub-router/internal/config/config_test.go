@@ -53,6 +53,48 @@ func TestLoadEnvironmentOnly(t *testing.T) {
 	}
 }
 
+func TestLoadEnvironmentTimeoutOverrides(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("LIVEHUB_READ_TIMEOUT", "21")
+	t.Setenv("LIVEHUB_WRITE_TIMEOUT", "75")
+	t.Setenv("LIVEHUB_UPSTREAM_TIMEOUT", "55")
+	t.Setenv("LIVEHUB_MACOS_TIMEOUT", "19")
+	t.Setenv("LIVEHUB_DOUYIN_WAIT", "0")
+
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Server.ReadTimeoutSeconds != 21 || cfg.Server.WriteTimeoutSeconds != 75 {
+		t.Errorf("server timeouts = %d/%d", cfg.Server.ReadTimeoutSeconds, cfg.Server.WriteTimeoutSeconds)
+	}
+	if cfg.Upstreams.TimeoutSeconds != 55 {
+		t.Errorf("upstream timeout = %d, want 55", cfg.Upstreams.TimeoutSeconds)
+	}
+	if cfg.MacOSAgent.TimeoutSeconds != 19 {
+		t.Errorf("mac timeout = %d, want 19", cfg.MacOSAgent.TimeoutSeconds)
+	}
+	if cfg.Upstreams.DouyinWaitSeconds != 0 {
+		t.Errorf("douyin wait = %d, want explicit 0", cfg.Upstreams.DouyinWaitSeconds)
+	}
+}
+
+func TestValidateRejectsDouyinWaitLongerThanUpstreamTimeout(t *testing.T) {
+	cfg := Default()
+	cfg.Server.AuthToken = "router-secret"
+	cfg.Upstreams.XHSAPI = "http://xhs-parser:7776"
+	cfg.Upstreams.DouyinAPI = "http://douyin-parser:80"
+	cfg.MacOSAgent.Endpoint = "http://mac-agent:9090/api/v1/tasks"
+	cfg.MacOSAgent.AuthToken = "mac-secret"
+	cfg.Upstreams.TimeoutSeconds = 10
+	cfg.Upstreams.DouyinWaitSeconds = 11
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "douyin_wait_seconds") {
+		t.Fatalf("Validate() error = %v, want douyin wait consistency error", err)
+	}
+}
+
 func TestLoadYAMLAndEnvironmentOverride(t *testing.T) {
 	setRequiredEnv(t)
 	t.Setenv("LIVEHUB_PORT", "19090")
@@ -74,6 +116,7 @@ upstreams:
   xhs_path: "/getXhsPicUrl"
   douyin_api: "http://file-douyin:80"
   douyin_minimal: false
+  douyin_wait_seconds: 5
   timeout_seconds: 7
 macos_agent:
   endpoint: "http://file-mac:9090/api/v1/tasks"

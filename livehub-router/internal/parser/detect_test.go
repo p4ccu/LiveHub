@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -25,6 +26,21 @@ func TestExtractShareURL(t *testing.T) {
 			name:  "url with query string",
 			input: "看看这个 https://www.xiaohongshu.com/explore/123?xsec_token=abc&xsec_source=pc_share 好用",
 			want:  "https://www.xiaohongshu.com/explore/123?xsec_token=abc&xsec_source=pc_share",
+		},
+		{
+			name:  "url immediately followed by chinese text",
+			input: "复制打开小红书https://xhslink.com/a/abc复制本条信息",
+			want:  "https://xhslink.com/a/abc",
+		},
+		{
+			name:  "url immediately followed by title bracket",
+			input: "看看【旅行】https://v.douyin.com/abc/【标题】",
+			want:  "https://v.douyin.com/abc/",
+		},
+		{
+			name:  "url immediately followed by emoji",
+			input: "https://xhslink.com/a/abc😀",
+			want:  "https://xhslink.com/a/abc",
 		},
 	}
 
@@ -87,6 +103,39 @@ func TestDetectUnsupportedPlatform(t *testing.T) {
 		t.Fatal("Detect() should reject an unknown platform")
 	} else if !strings.Contains(err.Error(), "unsupported platform") {
 		t.Errorf("error = %q", err)
+	}
+}
+
+func TestExtractShareURLsAndResolveFirstSupported(t *testing.T) {
+	xhs, err := NewXHS(XHSOptions{BaseURL: "http://xhs:7776"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	douyin, err := NewDouyin(DouyinOptions{BaseURL: "http://douyin:80"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsers := []Parser{xhs, douyin}
+
+	text := "先看 https://example.com/video/1 再看 https://v.douyin.com/abc/ 最后 https://xhslink.com/a/abc"
+	urls := ExtractShareURLs(text)
+	if len(urls) != 3 {
+		t.Fatalf("ExtractShareURLs() = %#v, want 3 URLs", urls)
+	}
+
+	selectedURL, selected, err := ResolveShareURL(text, parsers)
+	if err != nil {
+		t.Fatalf("ResolveShareURL() error = %v", err)
+	}
+	if selectedURL != "https://v.douyin.com/abc/" || selected.Platform() != "douyin" {
+		t.Fatalf("ResolveShareURL() = %q / %s", selectedURL, selected.Platform())
+	}
+
+	if _, _, err := ResolveShareURL("https://example.com/a https://example.org/b", parsers); !errors.Is(err, ErrUnsupportedPlatform) {
+		t.Fatalf("ResolveShareURL() error = %v, want ErrUnsupportedPlatform", err)
+	}
+	if _, _, err := ResolveShareURL("没有链接", parsers); err == nil {
+		t.Fatal("ResolveShareURL() should reject text without URLs")
 	}
 }
 

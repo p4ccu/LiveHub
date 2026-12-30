@@ -53,6 +53,7 @@ func NewRouter(cfg *config.Config, parsers []parser.Parser, dispatcher TaskDispa
 	}
 
 	engine := gin.New()
+	_ = engine.SetTrustedProxies(nil)
 	engine.Use(gin.Logger(), gin.Recovery())
 	engine.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
@@ -85,15 +86,13 @@ func (h *Handler) dispatch(c *gin.Context) {
 		return
 	}
 
-	shareURL, err := parser.ExtractShareURL(rawText)
+	shareURL, selected, err := parser.ResolveShareURL(rawText, h.parsers)
 	if err != nil {
-		h.fail(c, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	selected, err := parser.Detect(shareURL, h.parsers)
-	if err != nil {
-		h.fail(c, http.StatusBadRequest, "暂不支持该平台链接")
+		if errors.Is(err, parser.ErrUnsupportedPlatform) {
+			h.fail(c, http.StatusBadRequest, "暂不支持该平台链接")
+		} else {
+			h.fail(c, http.StatusBadRequest, err.Error())
+		}
 		return
 	}
 

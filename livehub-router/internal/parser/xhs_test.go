@@ -76,6 +76,36 @@ func TestXHSParseLivePhotoGallery(t *testing.T) {
 	}
 }
 
+func TestXHSLegacyPicUrlArrayUpgradesHTTPS(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"picUrlArray": []string{
+				"http://ci.xiaohongshu.com/note/still.jpg",
+				"http://sns-video-qc.xhscdn.com/stream/motion.mp4",
+			},
+		})
+	}))
+	defer server.Close()
+
+	adapter, err := NewXHS(XHSOptions{BaseURL: server.URL, Client: server.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := adapter.Parse(context.Background(), "https://xhslink.com/a/abc")
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if len(result.Items) != 1 || result.Items[0].Type != model.MediaTypeLivePhoto {
+		t.Fatalf("items = %#v", result.Items)
+	}
+	if result.Items[0].ImageURL != "https://ci.xiaohongshu.com/note/still.jpg" {
+		t.Errorf("image url = %q", result.Items[0].ImageURL)
+	}
+	if result.Items[0].VideoURL != "https://sns-video-qc.xhscdn.com/stream/motion.mp4" {
+		t.Errorf("video url = %q", result.Items[0].VideoURL)
+	}
+}
+
 func TestXHSParseStructuredItems(t *testing.T) {
 	var gotImport string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

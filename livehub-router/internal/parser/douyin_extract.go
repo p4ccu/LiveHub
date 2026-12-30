@@ -83,11 +83,12 @@ func douyinItems(payload, detail map[string]any) []model.MediaItem {
 		builder.video(firstURLFrom(downloads, "video", "video_url", "nwm_video_url"))
 	}
 
+	// Image albums and Live Photo posts often carry an unrelated BGM or
+	// carousel stream; only accept those fallback videos for actual video notes.
+	isVideoNote := strings.EqualFold(firstString(payload, "type"), "video") ||
+		strings.EqualFold(firstString(payload, "kind"), "video")
+
 	if video := mapValue(rawDetail, "video"); video != nil {
-		// A raw image post may embed unrelated video metadata; only treat it as
-		// a downloadable video when the note is not an image gallery.
-		isVideoNote := strings.EqualFold(firstString(payload, "type"), "video") ||
-			strings.EqualFold(firstString(payload, "kind"), "video")
 		if !builder.hasImages() || isVideoNote {
 			builder.video(bestDouyinVideoURL(video))
 		}
@@ -100,13 +101,15 @@ func douyinItems(payload, detail map[string]any) []model.MediaItem {
 		))
 	}
 
-	if !builder.hasVideo() {
+	if !builder.hasVideo() && (!builder.hasImages() || isVideoNote) {
 		builder.video(douyinMediaVideo(media))
 	}
 
-	builder.video(firstURLFrom(payload,
-		"nwm_video_url_HQ", "nwm_video_url", "video_url", "play_url",
-	))
+	if !builder.hasImages() || isVideoNote {
+		builder.video(firstURLFrom(payload,
+			"nwm_video_url_HQ", "nwm_video_url", "video_url", "play_url",
+		))
+	}
 
 	return builder.items
 }

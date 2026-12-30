@@ -428,3 +428,159 @@ func TestDouyinDtkFailureEnvelope(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestDouyinDtkImageAlbumIgnoresEmbeddedVideo(t *testing.T) {
+	server := newDouyinServer(t, `{
+		"success": true,
+		"data": {
+			"title": "图集",
+			"kind": "image_album",
+			"media": {
+				"video": {"url": "https://video.example/bgm.mp4", "watermark": false},
+				"streams": [
+					{"url": "https://video.example/slide.mp4", "bitrate": 3000, "watermark": false}
+				],
+				"images": [
+					{"url": "https://img.example/1.jpg"},
+					{"url": "https://img.example/2.jpg"}
+				]
+			},
+			"nwm_video_url_HQ": "https://video.example/payload.mp4"
+		},
+		"error": null,
+		"meta": {}
+	}`, nil)
+	defer server.Close()
+
+	adapter, _ := NewDouyin(DouyinOptions{BaseURL: server.URL, Client: server.Client()})
+	result, err := adapter.Parse(context.Background(), "https://v.douyin.com/abc/")
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if len(result.Items) != 2 {
+		t.Fatalf("items = %#v, want only 2 images", result.Items)
+	}
+	for _, item := range result.Items {
+		if item.Type != model.MediaTypeImage {
+			t.Errorf("item type = %q, want image", item.Type)
+		}
+	}
+}
+
+func TestDouyinDtkLivePhotoIgnoresEmbeddedMediaVideo(t *testing.T) {
+	server := newDouyinServer(t, `{
+		"success": true,
+		"data": {
+			"title": "实况",
+			"kind": "image_album",
+			"media": {
+				"video": {"url": "https://video.example/bgm.mp4", "watermark": false},
+				"streams": [
+					{"url": "https://video.example/slide.mp4", "bitrate": 3000, "watermark": false}
+				],
+				"images": [{"url": "https://img.example/still.jpg"}]
+			},
+			"raw": {
+				"images": [
+					{
+						"url_list": ["https://img.example/still.jpg"],
+						"video": {"play_addr": {"url_list": ["https://video.example/motion.mp4"]}}
+					}
+				]
+			}
+		},
+		"error": null,
+		"meta": {}
+	}`, nil)
+	defer server.Close()
+
+	adapter, _ := NewDouyin(DouyinOptions{BaseURL: server.URL, IncludeRaw: true, Client: server.Client()})
+	result, err := adapter.Parse(context.Background(), "https://v.douyin.com/abc/")
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	if len(result.Items) != 1 || result.Items[0].Type != model.MediaTypeLivePhoto {
+		t.Fatalf("items = %#v, want only one live photo", result.Items)
+	}
+	if result.Items[0].VideoURL != "https://video.example/motion.mp4" {
+		t.Errorf("motion = %q", result.Items[0].VideoURL)
+	}
+}
+
+func TestDouyinWaitSecondsExplicitZeroVsUnset(t *testing.T) {
+	tests := []struct {
+		name         string
+		waitSeconds  int
+		waitSet      bool
+		expectedWait string
+	}{
+		{name: "explicit zero", waitSeconds: 0, waitSet: true, expectedWait: "0"},
+		{name: "unset defaults to 10", waitSeconds: 0, waitSet: false, expectedWait: "10"},
+		{name: "explicit fifteen", waitSeconds: 15, waitSet: false, expectedWait: "15"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var gotWait string
+			server := newDouyinServer(t, `{"data":{"video_data":{"wm_video_url":"https://video.example/out.mp4"}}}`, func(r *http.Request) {
+				gotWait = r.URL.Query().Get("wait")
+			})
+			defer server.Close()
+
+			adapter, err := NewDouyin(DouyinOptions{
+				BaseURL:        server.URL,
+				WaitSeconds:    test.waitSeconds,
+				WaitSecondsSet: test.waitSet,
+				Client:         server.Client(),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := adapter.Parse(context.Background(), "https://v.douyin.com/abc/"); err != nil {
+				t.Fatalf("Parse() error = %v", err)
+			}
+			if gotWait != test.expectedWait {
+				t.Errorf("wait query = %q, want %q", gotWait, test.expectedWait)
+			}
+		})
+	}
+}
+
+func TestDouyinDtkPollingTerminalStates(t *testing.T) {
+	for _, terminalState := range []string{"canceled", "cancelled", "timeout", "expired"} {
+		t.Run(terminalState, func(t *testing.T) {
+			polls := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/api/v1/douyin/video":
+					w.WriteHeader(http.StatusAccepted)
+					_, _ = w.Write([]byte(`{"success":true,"data":{"task_id":"task-terminal","state":"running"},"error":null}`))
+				case "/api/v1/tasks/task-terminal":
+					polls++
+					_, _ = w.Write([]byte(`{"success":true,"data":{"task_id":"task-terminal","state":"` + terminalState + `"},"error":null}`))
+				default:
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			defer server.Close()
+
+			adapter, err := NewDouyin(DouyinOptions{
+				BaseURL:        server.URL,
+				WaitSeconds:    1,
+				WaitSecondsSet: true,
+				Client:         server.Client(),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = adapter.Parse(context.Background(), "https://v.douyin.com/abc/")
+			if err == nil || !strings.Contains(err.Error(), terminalState) {
+				t.Fatalf("error = %v, want terminal state %q", err, terminalState)
+			}
+			if polls != 1 {
+				t.Errorf("polls = %d, want 1 (terminal state must stop immediately)", polls)
+			}
+		})
+	}
+}

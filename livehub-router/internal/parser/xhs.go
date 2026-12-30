@@ -191,7 +191,7 @@ func xhsItems(rawURLs []string) []model.MediaItem {
 	seen := make(map[string]struct{}, len(rawURLs))
 
 	for _, raw := range rawURLs {
-		link := strings.TrimSpace(raw)
+		link := normalizeMediaURL(raw)
 		if link == "" {
 			continue
 		}

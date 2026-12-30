@@ -145,6 +145,12 @@ func (c *Config) Validate() error {
 	if c.Upstreams.DouyinWaitSeconds < 0 || c.Upstreams.DouyinWaitSeconds > 300 {
 		problems = append(problems, errors.New("upstreams.douyin_wait_seconds must be between 0 and 300"))
 	}
+	if c.Upstreams.DouyinWaitSeconds > c.Upstreams.TimeoutSeconds {
+		problems = append(problems, fmt.Errorf(
+			"upstreams.douyin_wait_seconds (%d) must not exceed upstreams.timeout_seconds (%d)",
+			c.Upstreams.DouyinWaitSeconds, c.Upstreams.TimeoutSeconds,
+		))
+	}
 	if err := validateHTTPURL("macos_agent.endpoint", c.MacOSAgent.Endpoint); err != nil {
 		problems = append(problems, err)
 	}
@@ -188,6 +194,20 @@ func applyEnv(c *Config) error {
 		}
 	}
 
+	var errs []error
+	setInt := func(dst *int, name string) {
+		value, ok := os.LookupEnv(name)
+		if !ok {
+			return
+		}
+		parsed, err := strconv.Atoi(strings.TrimSpace(value))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", name, err))
+			return
+		}
+		*dst = parsed
+	}
+
 	setString(&c.Server.AuthToken, "LIVEHUB_AUTH_TOKEN")
 	setString(&c.Upstreams.XHSAPI, "LIVEHUB_XHS_API")
 	setString(&c.Upstreams.XHSPath, "LIVEHUB_XHS_PATH")
@@ -199,15 +219,12 @@ func applyEnv(c *Config) error {
 	setString(&c.MacOSAgent.AuthToken, "LIVEHUB_MACOS_TOKEN")
 	setString(&c.Defaults.AlbumName, "LIVEHUB_ALBUM_NAME")
 
-	var errs []error
-	if value, ok := os.LookupEnv("LIVEHUB_PORT"); ok {
-		port, err := strconv.Atoi(strings.TrimSpace(value))
-		if err != nil {
-			errs = append(errs, fmt.Errorf("LIVEHUB_PORT: %w", err))
-		} else {
-			c.Server.Port = port
-		}
-	}
+	setInt(&c.Server.Port, "LIVEHUB_PORT")
+	setInt(&c.Server.ReadTimeoutSeconds, "LIVEHUB_READ_TIMEOUT")
+	setInt(&c.Server.WriteTimeoutSeconds, "LIVEHUB_WRITE_TIMEOUT")
+	setInt(&c.Upstreams.TimeoutSeconds, "LIVEHUB_UPSTREAM_TIMEOUT")
+	setInt(&c.MacOSAgent.TimeoutSeconds, "LIVEHUB_MACOS_TIMEOUT")
+
 	if value, ok := os.LookupEnv("LIVEHUB_DOUYIN_MINIMAL"); ok {
 		minimal, err := strconv.ParseBool(strings.TrimSpace(value))
 		if err != nil {

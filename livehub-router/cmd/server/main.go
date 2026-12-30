@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/gin-gonic/gin"
 
@@ -66,14 +67,16 @@ func run() error {
 		return fmt.Errorf("configure xhs parser: %w", err)
 	}
 
+	douyinWaitSeconds := cfg.Upstreams.DouyinWaitSeconds
 	douyinParser, err := parser.NewDouyin(parser.DouyinOptions{
-		BaseURL:     cfg.Upstreams.DouyinAPI,
-		Path:        cfg.Upstreams.DouyinPath,
-		APIKey:      cfg.Upstreams.DouyinAPIKey,
-		Minimal:     cfg.Upstreams.DouyinMinimal,
-		WaitSeconds: cfg.Upstreams.DouyinWaitSeconds,
-		IncludeRaw:  cfg.Upstreams.DouyinIncludeRaw,
-		Client:      upstreamClient,
+		BaseURL:        cfg.Upstreams.DouyinAPI,
+		Path:           cfg.Upstreams.DouyinPath,
+		APIKey:         cfg.Upstreams.DouyinAPIKey,
+		Minimal:        cfg.Upstreams.DouyinMinimal,
+		WaitSeconds:    douyinWaitSeconds,
+		WaitSecondsSet: true,
+		IncludeRaw:     cfg.Upstreams.DouyinIncludeRaw,
+		Client:         upstreamClient,
 	})
 	if err != nil {
 		return fmt.Errorf("configure douyin parser: %w", err)

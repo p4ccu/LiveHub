@@ -116,6 +116,26 @@ func TestDispatchRejectsUnsupportedPlatform(t *testing.T) {
 	}
 }
 
+func TestDispatchPicksFirstSupportedLinkFromMultipleURLs(t *testing.T) {
+	fake := &fakeParser{
+		platform: model.PlatformXiaohongshu,
+		host:     "xhslink.com",
+		result: &parser.Result{
+			Platform: model.PlatformXiaohongshu,
+			Items:    []model.MediaItem{{Type: model.MediaTypeImage, ImageURL: "https://img/1.jpg"}},
+		},
+	}
+	engine := testRouter(t, fake, &fakeDispatcher{})
+	recorder := doDispatch(engine, "router-secret",
+		`{"raw_text":"先看 https://example.com/video/1 再看 https://xhslink.com/a/abc"}`)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+	if fake.gotURL != "https://xhslink.com/a/abc" {
+		t.Errorf("parser got %q, want first supported link", fake.gotURL)
+	}
+}
+
 func TestDispatchSuccessUsesDefaults(t *testing.T) {
 	fake := &fakeParser{
 		platform: model.PlatformXiaohongshu,
