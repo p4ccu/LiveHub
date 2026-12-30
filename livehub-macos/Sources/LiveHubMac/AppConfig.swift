@@ -1,7 +1,7 @@
 import Foundation
 
-/// Runtime configuration read from the environment, matching the variables
-/// documented in the README.
+/// Runtime configuration: environment variables provide defaults, and the
+/// UI-managed config.json (when present) overrides them.
 struct AppConfig: Sendable {
     let hostname: String
     let port: Int
@@ -15,50 +15,20 @@ struct AppConfig: Sendable {
         try load(environment: ProcessInfo.processInfo.environment)
     }
 
-    static func load(environment: [String: String]) throws -> AppConfig {
-        func value(_ key: String) -> String? {
-            guard let raw = environment[key] else {
-                return nil
-            }
-            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
-        }
+    static func load(
+        environment: [String: String],
+        configFile: URL = ConfigurationStore.fileURL
+    ) throws -> AppConfig {
+        let stored = try ConfigurationStore.loadMerged(
+            environment: environment,
+            fileURL: configFile
+        )
+        let clean = try stored.validated()
 
-        guard let token = value("LIVEHUB_AUTH_TOKEN") else {
-            throw LiveHubError.configuration("必须设置 LIVEHUB_AUTH_TOKEN")
-        }
-
-        let port = Int(value("LIVEHUB_PORT") ?? "9090") ?? -1
-        guard (1...65535).contains(port) else {
-            throw LiveHubError.configuration("LIVEHUB_PORT 必须是 1-65535 的整数")
-        }
-
-        let concurrency = Int(value("LIVEHUB_MAX_CONCURRENCY") ?? "2") ?? -1
-        guard concurrency > 0 else {
-            throw LiveHubError.configuration("LIVEHUB_MAX_CONCURRENCY 必须是正整数")
-        }
-
-        let timeout = Double(value("LIVEHUB_DOWNLOAD_TIMEOUT") ?? "120") ?? -1
-        guard timeout > 0 else {
-            throw LiveHubError.configuration("LIVEHUB_DOWNLOAD_TIMEOUT 必须是正数（秒）")
-        }
-
-        let maxDownloadMB = Int(value("LIVEHUB_MAX_DOWNLOAD_MB") ?? "512") ?? -1
-        guard maxDownloadMB > 0 else {
-            throw LiveHubError.configuration("LIVEHUB_MAX_DOWNLOAD_MB 必须是正整数")
-        }
-
-        let saveDirectory: URL
-        if let path = value("LIVEHUB_SAVE_DIR") {
-            saveDirectory = URL(
-                fileURLWithPath: (path as NSString).expandingTildeInPath,
-                isDirectory: true
-            )
-        } else {
-            saveDirectory = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/LiveHub/downloads", isDirectory: true)
-        }
-
+        let saveDirectory = URL(
+            fileURLWithPath: (clean.saveDirectory as NSString).expandingTildeInPath,
+            isDirectory: true
+        )
         do {
             try FileManager.default.createDirectory(at: saveDirectory, withIntermediateDirectories: true)
         } catch {
@@ -66,13 +36,13 @@ struct AppConfig: Sendable {
         }
 
         return AppConfig(
-            hostname: value("LIVEHUB_HOST") ?? "0.0.0.0",
-            port: port,
-            authToken: token,
+            hostname: clean.hostname,
+            port: clean.port,
+            authToken: clean.authToken,
             saveDirectory: saveDirectory,
-            maxConcurrentTasks: concurrency,
-            downloadTimeout: timeout,
-            maxDownloadBytes: Int64(maxDownloadMB) * 1024 * 1024
+            maxConcurrentTasks: clean.maxConcurrentTasks,
+            downloadTimeout: clean.downloadTimeout,
+            maxDownloadBytes: Int64(clean.maxDownloadMB) * 1024 * 1024
         )
     }
 }
